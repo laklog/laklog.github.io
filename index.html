@@ -1,0 +1,2234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Finance</title>
+<style>
+  :root { --line:#d6d9de; --ink:#1c2430; --muted:#6b7480; --accent:#1F4E78; --bg:#f6f7f9; }
+  * { box-sizing:border-box; }
+  body { font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; color:var(--ink); margin:0; background:var(--bg); }
+
+  header { background:var(--accent); color:#fff; display:flex; flex-direction:column; gap:10px; padding:11px 16px; }
+  .htop { display:flex; align-items:center; gap:10px 14px; flex-wrap:wrap; }
+  .brand { font-size:16px; font-weight:600; cursor:pointer; }
+  .fileinfo { margin-left:auto; display:flex; align-items:center; gap:7px; font-size:12px; color:#cfdcea; min-width:0; }
+  .fileinfo .nm { font-weight:600; color:#eaf1f8; max-width:58vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dot { width:7px; height:7px; border-radius:50%; display:inline-block; flex-shrink:0; }
+  .dot.un { background:#ffd27a; } .dot.ok { background:#7fd1a3; }
+  .hactions { display:flex; gap:8px; flex-wrap:wrap; }
+  .hbtn { font:inherit; font-size:12px; color:#fff; background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.45); padding:6px 14px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; }
+  .hbtn:hover:not(:disabled) { background:rgba(255,255,255,.20); }
+  .hbtn:disabled { opacity:.4; cursor:not-allowed; }
+  .hbtn input { display:none; }
+
+  main { max-width:960px; margin:0 auto; padding:22px 18px 70px; }
+  .screen { display:none; }
+  .screen.active { display:block; }
+  .bar { display:flex; gap:10px; align-items:center; margin-bottom:16px; }
+  .back { font:inherit; background:#fff; border:1px solid var(--line); border-radius:7px; padding:6px 12px; cursor:pointer; color:var(--ink); }
+  h2 { margin:0; font-size:15px; font-weight:600; }
+
+  .menu { display:flex; flex-direction:column; gap:13px; max-width:440px; }
+  .opt { text-align:left; padding:18px 18px; font-size:17px; font-weight:600; border:1px solid var(--line); border-radius:11px; background:#fff; color:var(--ink); cursor:pointer; }
+  .opt:hover:not(:disabled) { border-color:var(--accent); box-shadow:0 1px 5px rgba(31,78,120,.12); }
+  .opt:disabled { opacity:.45; cursor:not-allowed; }
+
+  /* ---- View: database inspector (read-only) ---- */
+  .vpick { display:flex; align-items:center; gap:8px; margin-bottom:14px; }
+  .vpick label { font-size:12px; color:var(--muted); }
+  #vsel { font:inherit; font-size:13px; padding:7px 10px; border:1px solid var(--line); border-radius:7px; background:#fff; color:var(--ink); max-width:72vw; }
+
+  .vwrap { overflow:auto; max-height:72vh; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  /* widths are computed in JS and applied via <colgroup>; layout is fixed so they hold exactly */
+  table.vt { border-collapse:separate; border-spacing:0; font-size:9px; table-layout:fixed; }
+  table.vt thead th { background:#eef1f4; font-size:8px; text-transform:uppercase; letter-spacing:.02em; color:var(--muted); font-weight:600; text-align:left; vertical-align:bottom; padding:4px 6px; border-bottom:1px solid var(--line); border-right:1px solid var(--line); position:sticky; top:0; z-index:2; }
+  table.vt thead th .hl { white-space:normal; overflow-wrap:normal; }
+  table.vt tbody td { padding:2px 6px; border-bottom:1px solid var(--line); border-right:1px solid var(--line); color:var(--ink); vertical-align:top; }
+  table.vt tbody tr:hover td { background:#fafbfc; }
+  table.vt th:last-child, table.vt td:last-child { border-right:0; }
+  table.vt td > div { white-space:normal; overflow-wrap:normal; word-break:normal; }
+  th.vsort { cursor:pointer; user-select:none; }
+
+  .vt td.num { font-family:ui-monospace,Menlo,Consolas,monospace; text-align:right; font-variant-numeric:tabular-nums; }
+  .vt td.idcol, .vt th.idcol { color:var(--muted); text-align:right; font-variant-numeric:tabular-nums; }
+  .vt td.num > div, .vt td.idcol > div, .vt td.nowrap > div { white-space:nowrap; }
+  .vt td.brk > div { overflow-wrap:anywhere; }
+
+  /* frozen anchor = the SECOND column; the id column ahead of it scrolls off the left */
+  .vt th.vanchor, .vt td.vanchor { position:sticky; left:0; background:#fff; border-right:2px solid var(--line); }
+  .vt thead th.vanchor { top:0; z-index:5; background:#eef1f4; }
+  .vt tbody td.vanchor { z-index:2; }
+
+  /* ---- Manage: statements timeline ---- */
+  .tlrow { display:flex; align-items:center; gap:4px; margin:8px 0; flex-wrap:nowrap; }
+  .tlyear { width:36px; flex:0 0 36px; font-size:11px; color:var(--muted); font-weight:600; }
+  .tlcell { position:relative; width:30px; height:30px; flex:0 0 30px; border:1px solid var(--line); border-radius:6px; background:#fff; font-size:10px; color:var(--muted); display:flex; align-items:center; justify-content:center; }
+  .tlcell.ok { background:#e6f4ec; border-color:#7fd1a3; color:var(--ink); cursor:pointer; }
+  .tlcell.fail { background:#fdecec; border-color:#e08a8a; color:var(--ink); cursor:pointer; }
+  .tlcell.sel { outline:2px solid var(--accent); outline-offset:1px; }
+  .tlcell.chain { border-left:3px solid #c0392b; }
+  .tlbadge { position:absolute; top:-6px; right:-6px; background:var(--accent); color:#fff; border-radius:10px; font-size:9px; line-height:1; padding:2px 4px; }
+  .tlwrap { overflow-x:auto; padding-bottom:2px; }
+  .mload { display:flex; align-items:center; gap:10px; margin:10px 0 2px; }
+  .mload label { font:inherit; font-size:12px; background:#fff; border:1px solid var(--line); border-radius:7px; padding:6px 12px; cursor:pointer; color:var(--ink); }
+  .mload input { display:none; }
+  .spend { font-size:11px; color:var(--muted); }
+  .sdet { background:#fff; border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-top:12px; font-size:12px; }
+  .sdet .meta { color:var(--muted); font-size:11px; margin-bottom:8px; }
+  .schk { display:inline-block; margin-right:10px; font-weight:600; }
+  .schk.p { color:#1a7f4b; }
+  .schk.f { color:#c0392b; }
+  .sdet h4 { margin:10px 0 4px; font-size:11px; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); }
+
+  /* ---- Manage ---- */
+  .mseg { display:flex; gap:8px; margin-bottom:14px; }
+  .msegb { font:inherit; font-size:13px; padding:8px 16px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); cursor:pointer; }
+  .msegb.active { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  .mhead { display:flex; align-items:baseline; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
+  .mhead .nm { font-size:14px; font-weight:600; }
+  .mhead .full { font-size:11px; color:var(--muted); }
+  .movl { position:fixed; inset:0; background:rgba(20,28,40,.45); display:flex; align-items:center; justify-content:center; z-index:50; }
+  .mbox { background:#fff; border-radius:12px; max-width:520px; width:88%; max-height:70vh; overflow:auto; padding:16px 18px; font-size:13px; }
+  .mbox .ttl { font-weight:700; margin-bottom:8px; }
+  .mbox .ln { display:block; margin:4px 0; }
+  .mbox .ln.bad { color:#c0392b; }
+  .mbox .ln.ind { margin-left:16px; }
+  .mbox .ln.note { margin-top:10px; color:#33485e; }
+  .mbox .ln.sum { font-weight:600; margin-top:8px; }
+  .mbox button { margin-top:12px; font:inherit; font-size:13px; padding:6px 16px; border:1px solid var(--line); border-radius:7px; background:#fff; cursor:pointer; }
+  .mtop { margin-left:14px; }
+  .mhead { display:flex; align-items:center; gap:8px; }
+  .msels { display:flex; gap:8px; margin:10px 0 8px; }
+  .msels select { font:inherit; font-size:12px; padding:5px 8px; border:1px solid var(--line); border-radius:7px; background:#fff; }
+  .minfo { display:grid; grid-template-columns:max-content 1fr; gap:3px 14px; font-size:12px; margin:8px 0 4px; }
+  .minfo .k { color:var(--mut); }
+  .mform { display:grid; grid-template-columns:max-content 1fr; gap:8px 12px; font-size:12px; max-width:420px; margin:10px 0; align-items:start; }
+  .mform input[type=text], .mform select { font:inherit; padding:4px 6px; border:1px solid var(--line); border-radius:5px; width:100%; box-sizing:border-box; }
+  .mform select[multiple] { height:120px; }
+  .ntlist { max-height:150px; overflow-y:auto; border:1px solid var(--line); border-radius:6px; }
+  .ntrow { display:flex; align-items:center; gap:8px; padding:4px 8px; border-bottom:1px solid var(--line); cursor:pointer; font-size:12px; }
+  .ntrow:last-child { border-bottom:none; }
+  .ntrow input { width:14px; height:14px; flex:none; }
+  .mform button { grid-column:2; justify-self:start; font:inherit; font-size:12px; padding:6px 14px; border:1px solid var(--line); border-radius:7px; background:#fff; cursor:pointer; }
+  .mtabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:12px; }
+  .mtab { font:inherit; font-size:12px; border:1px solid var(--line); border-bottom:none; background:#eef1f4; color:var(--muted); padding:7px 12px; border-radius:8px 8px 0 0; margin-bottom:-1px; cursor:pointer; }
+  .mtab.active { background:#fff; color:var(--ink); font-weight:600; }
+  .mpanel { background:#fff; border:1px dashed var(--line); border-radius:8px; min-height:180px; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:12px; }
+  .vcount { font-size:11px; color:var(--muted); margin-top:6px; }
+  .fbtn { display:inline-block; position:relative; margin-left:4px; padding:0 3px; border:1px solid var(--line); border-radius:3px; font-size:8px; line-height:12px; color:var(--muted); background:#fff; cursor:pointer; vertical-align:middle; touch-action:manipulation; }
+  .fbtn::after { content:""; position:absolute; inset:-8px; }
+  .fbtn.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .fpanel { position:fixed; z-index:50; background:#fff; border:1px solid var(--line); border-radius:6px; box-shadow:0 6px 20px rgba(0,0,0,.12); width:216px; font-size:11px; padding:8px; }
+  .fpanel input[type=text] { width:100%; box-sizing:border-box; border:1px solid var(--line); border-radius:4px; padding:4px 6px; font-size:11px; margin-bottom:6px; }
+  .flist { max-height:240px; overflow:auto; border:1px solid var(--line); border-radius:4px; padding:4px; }
+  .flist label { display:flex; gap:6px; align-items:center; padding:2px; cursor:pointer; color:var(--ink); }
+  .flist label.dim { display:none; }
+  .fact { display:flex; gap:6px; justify-content:flex-end; margin-top:6px; }
+  .fact button { font-size:11px; padding:3px 10px; border:1px solid var(--line); border-radius:4px; background:#fff; cursor:pointer; }
+  .fact button.pri { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .vempty { color:var(--muted); padding:24px; text-align:center; background:#fff; border:1px dashed var(--line); border-radius:8px; }
+  .prbox { background:#fff; border-radius:12px; max-width:880px; width:94%; max-height:86vh; overflow:auto; padding:16px 18px; font-size:13px; }
+  .prbox .ttl { font-weight:700; margin-bottom:2px; }
+  .prbox .sub { color:var(--muted); margin-bottom:12px; }
+  .prbox .prtop { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+  .prcard { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:8px 0; }
+  .prcard.done { opacity:.5; }
+  .prcard.skip { opacity:.6; background:#f6f7f9; }
+  .prcard .r1 { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .prcard .r1 input.pat { flex:1 1 240px; min-width:180px; font:inherit; font-size:13px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; }
+  .prcard .meta { color:var(--muted); white-space:nowrap; }
+  .prcard .meta b { color:var(--ink); font-weight:600; }
+  .prcard .ex { color:#33485e; margin:6px 0; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; word-break:break-word; }
+  .prcard .r2 { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:4px; }
+  .prcard select, .prcard .newe input { font:inherit; font-size:13px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; }
+  .prcard .newe { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:6px; padding:8px; background:#f6f7f9; border-radius:6px; }
+  .prcard .acts { margin-left:auto; display:flex; gap:6px; }
+  .prcard button { font:inherit; font-size:12px; padding:5px 12px; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; }
+  .prcard button.acc { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .prcard .warn { color:#c0392b; margin-top:6px; font-size:12px; }
+  .prempty { color:var(--muted); padding:18px; text-align:center; }
+  .extab{ border-collapse:collapse; font-size:12px; white-space:nowrap; }
+  .extab th,.extab td{ border:1px solid var(--line); padding:3px 6px; text-align:left; }
+  .extab .num{ text-align:right; font-variant-numeric:tabular-nums; }
+  .exwrap{ overflow-x:auto; margin:6px 0; max-width:100%; }
+  .exmore{ color:var(--muted); font-size:11px; margin:2px 0 6px; }
+  tr.nafilt th{ padding:2px; }
+/* propose-rules + NA filter refinements */
+.prcard{ font-size:12px; }
+.prcard .meta{ font-size:11px; color:#6b7480; }
+.prcard .pat{ font-size:12px; }
+.prcard .rxtag{ color:#6b7480; font-size:10px; margin-left:6px; }
+.prcard select, .prcard button, .prcard input{ font-size:12px; }
+.prcard .exwrap{ max-height:132px; overflow:auto; }
+.prcard .extab th, .prcard .extab td{ padding:2px 6px; }
+.prcard .extab .exd{ white-space:normal; }
+.prcard .excopy{ border:1px solid #d6d9de; background:#fff; border-radius:4px; cursor:pointer; font-size:11px; padding:0 5px; line-height:1.5; }
+.nafilt input, .nafilt select{ width:100%; box-sizing:border-box; font:inherit; font-size:11px; }
+.nafilt .rng{ display:flex; gap:2px; }
+.nafilt .rng input{ width:50%; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="htop">
+    <span class="brand" onclick="go('home')">Finance</span>
+    <span class="fileinfo" id="fileinfo"></span>
+  </div>
+  <div class="hactions">
+    <label class="hbtn">Load<input type="file" accept=".db,.sqlite,.sqlite3" onchange="onLoad(this)"></label>
+    <button class="hbtn" id="viewBtn" onclick="openView()">View</button>
+    <button class="hbtn" id="saveBtn" onclick="onSave()">Save</button>
+    <button class="hbtn" id="exportBtn" onclick="exportDB()">Export</button>
+  </div>
+</header>
+
+<main>
+  <section class="screen active" id="home">
+    <div class="menu">
+      <button class="opt" id="optExplore" onclick="go('explore')">Explore</button>
+      <button class="opt" id="optManage"  onclick="openManage()">Manage</button>
+    </div>
+    <div id="dbstatus" style="margin-top:14px;font-size:13px;color:#56708a;line-height:1.5;"></div>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;"><button id="resetLoadedBtn" onclick="resetCleanLoaded()" style="font:inherit;font-size:12px;padding:6px 12px;border:1px solid #d7dde5;border-radius:7px;background:#fff;cursor:pointer;">Reset to Clean Loaded</button><button id="resetCleanBtn" onclick="resetClean()" style="font:inherit;font-size:12px;padding:6px 12px;border:1px solid #d7dde5;border-radius:7px;background:#fff;cursor:pointer;">Reset to Clean</button></div>
+  </section>
+
+  <section class="screen" id="explore">
+    <div class="bar"><button class="back" onclick="go('home')">← Home</button><h2>Explore</h2></div>
+  </section>
+  <section class="screen" id="manage">
+    <div class="bar"><button class="back" onclick="go('home')">← Home</button><h2>Manage</h2></div>
+    <div class="mseg">
+      <button class="msegb" id="msegStmts" onclick="mGo('stmts')">Statements</button>
+      <button class="msegb" id="msegAccts" onclick="mGo('accts')">Accounts</button>
+    </div>
+    <div class="vpick" id="mpickrow"><label id="mpicklabel" for="msel"></label><select id="msel"></select></div>
+    <div id="mmain"></div>
+  </section>
+  <section class="screen" id="view">
+    <div class="bar"><button class="back" onclick="go('home')">← Home</button><h2>View — database inspector</h2></div>
+    <div class="vpick"><label for="vsel">Table</label><select id="vsel"></select></div>
+    <div class="vpanel" id="vpanel"></div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+<script>
+"use strict";
+(function(){try{var f=function(a){return typeof a==="string"&&/fake worker/i.test(a);};["log","warn","info"].forEach(function(k){var o=console[k]?console[k].bind(console):null;if(o)console[k]=function(){if(f(arguments[0]))return;return o.apply(null,arguments);};});}catch(e){}})();
+const $ = s => document.querySelector(s);
+const state = { loaded:false, file:"", unsaved:false, savedAt:null };
+
+const CDN = "https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/";
+const PDF_CDN = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/";
+let _pdfP = null;
+function ensurePdf(){
+  if (typeof pdfjsLib !== "undefined" && globalThis.pdfjsWorker) return Promise.resolve();
+  if (_pdfP) return _pdfP;
+  _pdfP = (async () => {
+    if (typeof document === "undefined") throw new Error("no document");
+    await new Promise((res, rej) => {
+      const s = document.createElement("script");
+      s.src = PDF_CDN + "pdf.min.js";
+      s.onload = res;
+      s.onerror = () => rej(new Error("Could not load the PDF reader from the internet."));
+      document.head.appendChild(s);
+    });
+    // run the worker code in-page (defines globalThis.pdfjsWorker), exactly as the offline build did
+    const wtext = await (await fetch(PDF_CDN + "pdf.worker.min.js")).text();
+    (new Function(wtext))();
+  })();
+  return _pdfP;
+}
+/*EMBED_START*/const EMBEDDED_DB_B64=null;const EMBEDDED_DB_STAMP=null;const EMBEDDED_DB_STMTS=0;/*EMBED_END*/
+let SQLP = null, VDB = null;
+let VTABLES = [], VRES = {}, vActive = null, vBuilt = false;
+
+const VMONEY = new Set(["amt","opening_bal","closing_bal"]);
+const FLAG_COLS = new Set(["priority","active","generated","edited","passed"]);
+const BRK_COLS  = new Set(["path","acct_num","source_pdf","source_ref","txn_ref","match_pattern","source_sha256"]);
+const WIDE_COLS = new Set(["descr","name","notes","note","detail","resolution","reason","holders","pattern"]);
+const DATE_COLS = new Set(["date","opened","period_start","period_end","started_at","finished_at","loaded_at","created_at","edited_at","resolved_at","captured_at"]);
+
+/* inspector dropdown groups, in display order.
+   Data = your actual records; Reference = the editable value-lists; Rules = pattern matchers that auto-fill a field;
+   Statement parsing = the locked scheme used only to read PDFs and reconcile; Logs = records/byproducts, last. */
+const VBUCKETS = [
+  ["data","Data",                  ["insts","accts","entities","cash_txns","stmts","stmt_bals"]],
+  ["reference","Reference",        ["inst_types","txn_types","acct_types","entity_types","cashtxn_types"]],
+  ["rules","Rules",                ["cashtxn_type_rules","offset_acct_rules","entity_rules"]],
+  ["stmtrel","Statement-related",  ["stmt_types","stmttxn_types","stmt_load_log"]]
+];
+const T2BUCKET={}; VBUCKETS.forEach(([k,,ts])=>ts.forEach(t=>{T2BUCKET[t]=k;}));
+const bucketOf = n => T2BUCKET[n] || "data";
+const VLABELS = {};
+
+const REF_CONFIG = {
+  insts: [ {c:"inst_id",l:"id",id:true},{c:"inst_type_id",l:"type",fk:true},{c:"shortname",l:"short name",a:true},{c:"name",l:"name"},{c:"entity_id",l:"as entity",fk:true} ],
+  inst_types: [ {c:"inst_type_id",l:"id",id:true},{c:"type",l:"type"} ],
+  accts: [
+    {c:"acct_id",l:"id",id:true},
+    {c:"inst_id",l:"institution",fk:true},
+    {c:"acct_type_id",l:"type",fk:true},
+    {c:"stmt_type_id",l:"statement type",fk:true},
+    {c:"shortname",l:"short name",a:true},{c:"name",l:"name"},
+    {c:"acct_num",l:"account number"},
+    {c:"status",l:"status"},{c:"holders",l:"holders"},{c:"opened",l:"opened"},{c:"path",l:"path"}
+  ],
+  acct_types: [
+    {c:"acct_type_id",l:"id",id:true},{c:"txn_type_id",l:"txn type",fk:true},
+    {c:"type",l:"type",a:true},{c:"group",l:"group"}
+  ],
+  txn_types: [ {c:"txn_type_id",l:"id",id:true},{c:"type",l:"type"} ],
+  cashtxn_types: [
+    {c:"cashtxn_type_id",l:"id",id:true},{c:"type",l:"type"},
+    {c:"direction",l:"direction"},{c:"family",l:"family"}
+  ],
+  stmttxn_types: [
+    {c:"stmttxn_type_id",l:"id",id:true},{c:"stmt_type_id",l:"statement type",fk:true},
+    {c:"type",l:"type",a:true},{c:"subtotal",l:"subtotal"},{c:"stmt_group",l:"group"}
+  ],
+  entity_types: [
+    {c:"entity_type_id",l:"id",id:true},{c:"type",l:"type"}
+  ],
+  entities: [
+    {c:"entity_id",l:"id",id:true},{c:"entity_type_id",l:"type",fk:true},
+    {c:"shortname",l:"short name",a:true},{c:"name",l:"name"},{c:"notes",l:"notes"}
+  ],
+  stmt_types: [
+    {c:"stmt_type_id",l:"id",id:true},{c:"inst_id",l:"institution",fk:true},
+    {c:"type",l:"type",a:true},{c:"path",l:"path"}  ],
+  cashtxn_type_rules: [
+    {c:"rule_id",l:"id",id:true},
+    {c:"descr_pattern",l:"descr pattern",a:true},{c:"match_type",l:"match type"},
+    {c:"sign",l:"sign"},
+    {c:"acct_id",l:"account",fk:true},
+    {c:"cashtxn_type_id",l:"cashtxn type",fk:true},
+    {c:"priority",l:"priority",id:true},
+    {c:"active",l:"active",id:true},{c:"note",l:"note"},{c:"created_at",l:"created"}
+  ],
+  offset_acct_rules: [
+    {c:"rule_id",l:"id",id:true},
+    {c:"descr_pattern",l:"descr pattern",a:true},{c:"match_type",l:"match type"},
+    {c:"offset_acct_id",l:"offset account",fk:true},
+    {c:"priority",l:"priority",id:true},
+    {c:"active",l:"active",id:true},{c:"note",l:"note"},{c:"created_at",l:"created"}
+  ],
+  entity_rules: [
+    {c:"rule_id",l:"id",id:true},
+    {c:"descr_pattern",l:"descr pattern",a:true},{c:"match_type",l:"match type"},
+    {c:"entity_id",l:"entity",fk:true},
+    {c:"priority",l:"priority",id:true},{c:"active",l:"active",id:true},{c:"note",l:"note"},{c:"created_at",l:"created at"}
+  ]
+};
+
+function go(id){
+  if((id==="explore"||id==="manage"||id==="view") && !state.loaded) return;
+  document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("active", s.id===id));
+  window.scrollTo(0,0);
+}
+async function onLoad(inp){
+  const f = inp.files && inp.files[0]; if(!f) return;
+  try{
+    if(!SQLP) SQLP = initSqlJs({ locateFile: f => CDN + f });
+    const SQL = await SQLP;
+    VDB = new SQL.Database(new Uint8Array(await f.arrayBuffer()));
+    state.loaded = true; state.file = f.name; state.unsaved = false; state.savedAt = new Date().toISOString();
+    vBuilt = false; buildInspector();
+    persistDB();
+    chrome(); go("home");
+  }catch(e){ state.loaded=false; VDB=null; chrome(); alert("Could not open the file: " + e.message); }
+  inp.value = "";
+}
+function markSaved(){ state.unsaved=false; state.savedAt=new Date().toISOString(); persistDB(); chrome(); }
+async function onSave(){
+  if(!state.loaded || !VDB) return;
+  const bytes = VDB.export();
+  const blob = new Blob([bytes], { type:"application/octet-stream" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "finance.db";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 1500);
+  markSaved();
+}
+
+// Fresh, self-contained export. Primary path: the File System Access "save to disk"
+// dialog (lets you pick a folder/name). Fallback: a plain download. Independent of onSave.
+async function exportDB(){
+  const status=(t,ms)=>{ try{ const el=document.getElementById("exportBtn"); if(el) el.textContent=t; if(ms) setTimeout(()=>{ if(el) el.textContent="Export"; },ms); }catch(_){} };
+  if(!VDB){ status("no data",2500); return; }
+  let bytes;
+  try{ bytes = VDB.export(); }catch(e){ status("export err",2500); return; }
+  const file = new File([bytes], "finance.db", { type:"application/x-sqlite3" });
+  if(!navigator.share){ status("no share API",4000); return; }
+  try{
+    // invoke the iOS share sheet directly on the tap; do NOT let canShare veto it
+    await navigator.share({ files:[file] });
+    if(typeof markSaved==="function") markSaved();
+    status("shared",2500);
+  }catch(e){
+    if(e && e.name==="AbortError"){ status("Export"); return; }   // user closed the sheet
+    status("share:"+((e&&e.name)||"err"),6000);
+  }
+}
+function chrome(){
+  const fi=$("#fileinfo");
+  fi.innerHTML = state.loaded
+    ? `<span class="nm">${state.file}</span><span class="dot ${state.unsaved?"un":"ok"}"></span>${state.unsaved?"unsaved":"saved"}`
+    : `no database loaded`;
+  fi.title = state.loaded ? `loaded ${state.file}${state.savedAt?` · stored ${new Date(state.savedAt).toLocaleString()}`:""}` : "";
+  $("#viewBtn").disabled = !state.loaded;
+  $("#saveBtn").disabled = !state.loaded;
+  $("#optExplore").disabled = !state.loaded;
+  $("#optManage").disabled  = !state.loaded;
+  const ds=$("#dbstatus");
+  if(ds){
+    let n=0; try{ const r=VDB&&VDB.exec("SELECT COUNT(*) FROM stmts"); if(r&&r.length) n=r[0].values[0][0]; }catch(e){}
+    ds.innerHTML = state.loaded
+      ? `Loaded from: <b>${state.source||"a file you opened"}</b><br>Statements in database: <b>${n}</b>`
+      : "No database loaded.";
+  }
+}
+const RULES_TABLES=["cashtxn_type_rules","offset_acct_rules","entity_rules"];
+function _resetSay(msg, good){ const ds=$("#dbstatus"); if(ds) ds.innerHTML += `<br><span style="color:${good===false?'#c0392b':'#1a7f4b'}">${msg}</span>`; }
+async function _resetFinish(){
+  state.unsaved=true; state.savedAt=new Date().toISOString();
+  try{ await persistDB(); }catch(e){}
+  vBuilt=false; buildInspector(); chrome();
+}
+function uiConfirm(msg){
+  return new Promise(res=>{
+    const ovl=document.createElement("div"); ovl.className="movl";
+    ovl.innerHTML=`<div class="mbox"><div class="ttl">Please confirm</div>
+      <span class="ln">${String(msg||"").replace(/</g,"&lt;")}</span>
+      <div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end">
+        <button id="ucNo">Cancel</button>
+        <button id="ucYes" style="background:var(--accent);color:#fff;border-color:var(--accent)">Confirm</button></div></div>`;
+    document.body.appendChild(ovl);
+    const done=v=>{ ovl.remove(); res(v); };
+    ovl.querySelector("#ucNo").onclick=()=>done(false);
+    ovl.querySelector("#ucYes").onclick=()=>done(true);
+  });
+}
+let _resetArm={clean:false, loaded:false};
+function _armBtn(id,key,label){
+  _resetArm[key]=true; const b=$(id); if(b) b.textContent="Tap again to confirm";
+  _resetSay("Armed — tap "+label+" again within a few seconds to confirm; it cancels on its own.");
+  setTimeout(()=>{ _resetArm[key]=false; const bb=$(id); if(bb) bb.textContent=label; },4000);
+}
+async function resetClean(){
+  if(!VDB){ _resetSay("nothing loaded"); return; }
+  if(!_resetArm.clean){ _armBtn("#resetCleanBtn","clean","Reset to Clean"); return; }
+  _resetArm.clean=false; { const b=$("#resetCleanBtn"); if(b) b.textContent="Reset to Clean"; }
+  try{
+    VDB.run("BEGIN");
+    for(const t of RULES_TABLES){ if(vHas(t)) VDB.run(`DELETE FROM "${t}"`); }
+    for(const t of ["cash_txns","stmts","stmt_bals","stmt_totals","stmt_load_log"]){ if(vHas(t)) VDB.run(`DELETE FROM "${t}"`); }
+    VDB.run("COMMIT");
+  }catch(e){ try{VDB.run("ROLLBACK");}catch(_){} _resetSay("Reset to Clean failed: "+(e&&e.message||e), false); return; }
+  await _resetFinish();
+  _resetSay("Reset to Clean done — statements and rules removed; reference and type tables kept");
+}
+async function resetCleanLoaded(){
+  if(!VDB){ _resetSay("nothing loaded"); return; }
+  if(!_resetArm.loaded){ _armBtn("#resetLoadedBtn","loaded","Reset to Clean Loaded"); return; }
+  _resetArm.loaded=false; { const b=$("#resetLoadedBtn"); if(b) b.textContent="Reset to Clean Loaded"; }
+  try{
+    VDB.run("BEGIN");
+    for(const t of RULES_TABLES){ if(vHas(t)) VDB.run(`DELETE FROM "${t}"`); }
+    VDB.run("UPDATE cash_txns SET cashtxn_type_id=NULL, entity_id=NULL");
+    VDB.run(`UPDATE cash_txns SET offset_acct_id=NULL
+             WHERE stmttxn_type_id IS NULL
+                OR stmttxn_type_id NOT IN (SELECT stmttxn_type_id FROM stmttxn_types WHERE subtotal='Sweep')`);
+    VDB.run("COMMIT");
+  }catch(e){ try{VDB.run("ROLLBACK");}catch(_){} _resetSay("Reset to Clean Loaded failed: "+(e&&e.message||e), false); return; }
+  await _resetFinish();
+  let n=0; try{ const r=VDB.exec("SELECT COUNT(*) FROM cash_txns"); n=r.length?r[0].values[0][0]:0; }catch(e){}
+  _resetSay(`Reset to Clean Loaded done — rules cleared; ${n} transactions kept with sweep offsets, all other resolutions blank`);
+}
+chrome();
+
+/* ---------- persistence: keep the loaded DB between sessions (browser storage) ---------- */
+const IDB_NAME="finance_app", IDB_STORE="kv", IDB_KEY="db";
+function idbOpen(){ return new Promise((res,rej)=>{ const rq=indexedDB.open(IDB_NAME,1);
+  rq.onupgradeneeded=()=>{ const d=rq.result; if(!d.objectStoreNames.contains(IDB_STORE)) d.createObjectStore(IDB_STORE); };
+  rq.onsuccess=()=>res(rq.result); rq.onerror=()=>rej(rq.error); }); }
+function idbSet(key,val){ return idbOpen().then(d=>new Promise((res,rej)=>{ const tx=d.transaction(IDB_STORE,"readwrite");
+  tx.objectStore(IDB_STORE).put(val,key); tx.oncomplete=()=>{d.close();res();}; tx.onerror=()=>{d.close();rej(tx.error);}; })); }
+function idbDel(key){ return idbOpen().then(d=>new Promise((res,rej)=>{ const tx=d.transaction(IDB_STORE,"readwrite");
+  tx.objectStore(IDB_STORE).delete(key); tx.oncomplete=()=>{d.close();res();}; tx.onerror=()=>{d.close();rej(tx.error);}; })); }
+function idbGet(key){ return idbOpen().then(d=>new Promise((res,rej)=>{ const tx=d.transaction(IDB_STORE,"readonly");
+  const rq=tx.objectStore(IDB_STORE).get(key); rq.onsuccess=()=>{d.close();res(rq.result);}; rq.onerror=()=>{d.close();rej(rq.error);}; })); }
+async function persistDB(){ try{ if(!VDB) return; await idbSet(IDB_KEY,{ name:state.file, bytes:VDB.export(), savedAt:state.savedAt||new Date().toISOString() }); }catch(e){} }
+async function restoreDB(){
+  let rec; try{ rec=await idbGet(IDB_KEY); }catch(e){ return; }
+  if(!rec || !rec.bytes) return;
+  try{
+    $("#fileinfo").innerHTML = `<span class="nm">${rec.name||"database"}</span> restoring…`;
+    if(!SQLP) SQLP = initSqlJs({ locateFile: f => CDN + f });
+    const SQL = await SQLP;
+    VDB = new SQL.Database(new Uint8Array(rec.bytes));
+    state.loaded=true; state.file=rec.name||"finance.db"; state.unsaved=false; state.savedAt=rec.savedAt||null;
+    state.source="saved copy in this window's storage";
+    vBuilt=false; buildInspector(); chrome();
+  }catch(e){ VDB=null; state.loaded=false; chrome(); }
+}
+async function bootDB(){
+  let rec=null; try{ rec=await idbGet(IDB_KEY); }catch(e){}
+  const newerSaved = rec && rec.bytes && rec.savedAt && (!EMBEDDED_DB_STAMP || rec.savedAt > EMBEDDED_DB_STAMP);
+  if(newerSaved){ restoreDB(); return; }
+  const embStmts=(typeof EMBEDDED_DB_STMTS!=="undefined")?EMBEDDED_DB_STMTS:null;
+  if(embStmts===0 && rec && rec.bytes){ restoreDB(); return; }   // skip decoding an empty embedded snapshot
+  if(EMBEDDED_DB_B64){
+    try{
+      if(!SQLP) SQLP = initSqlJs({ locateFile: f => CDN + f });
+      const SQL = await SQLP;
+      const bin = Uint8Array.from(atob(EMBEDDED_DB_B64), c=>c.charCodeAt(0));
+      VDB = new SQL.Database(bin);
+      try{ const _r=VDB.exec("SELECT COUNT(*) FROM stmts"); const _n=_r.length?_r[0].values[0][0]:0;
+           if(_n===0 && rec && rec.bytes){ restoreDB(); return; } }catch(e){}
+      state.loaded = true;
+      state.file = "finance.db" + (EMBEDDED_DB_STAMP ? " (shipped " + EMBEDDED_DB_STAMP + ")" : "");
+      state.unsaved = false; state.savedAt = EMBEDDED_DB_STAMP || null;
+      state.source = "embedded shipped database";
+      vBuilt = false; buildInspector(); chrome();
+      return;
+    }catch(e){}
+  }
+  restoreDB();
+}
+bootDB();
+
+/* ---------- Manage ---------- */
+let mSection="stmts", mAcct=null, mStmtType=null, mTab="edit", sTab="load";
+function openManage(){
+  if(!state.loaded) return;
+  go("manage");
+  renderManage();
+}
+function mGo(sec){ mSection=sec; renderManage(); }
+function renderManage(){
+  $("#msegStmts").classList.toggle("active", mSection==="stmts");
+  $("#msegAccts").classList.toggle("active", mSection==="accts");
+  if(mSection==="accts"){
+    if(mAcct==null){ const f=vAll("SELECT acct_id FROM accts ORDER BY acct_id LIMIT 1"); mAcct=f.length?f[0].acct_id:null; }
+    $("#mpicklabel").textContent="Account";
+    renderMSel(); renderMMain();
+  }else{
+    if(mStmtType==null){ const f=vAll("SELECT stmt_type_id FROM stmt_types ORDER BY stmt_type_id LIMIT 1"); mStmtType=f.length?f[0].stmt_type_id:null; }
+    $("#mpicklabel").textContent="Statement type";
+    renderSSel(); renderSMain();
+  }
+}
+function renderMSel(){
+  const rows=vAll(`SELECT a.acct_id, a.shortname, a.name, t."group" AS agroup
+                   FROM accts a
+                   LEFT JOIN acct_types t ON t.acct_type_id=a.acct_type_id
+                   ORDER BY (SELECT MIN(t2.acct_type_id) FROM acct_types t2 WHERE t2."group"=t."group"), a.acct_id`);
+  const groups=[];
+  for(const r of rows){
+    const label=r.agroup||"—";
+    let g=groups[groups.length-1];
+    if(!g || g.label!==label){ g={label,opts:[]}; groups.push(g); }
+    g.opts.push(r);
+  }
+  $("#msel").innerHTML=groups.map(g=>`<optgroup label="${vEsc(g.label)}">${g.opts.map(r=>`<option value="${r.acct_id}"${r.acct_id===mAcct?" selected":""}>${vEsc(r.shortname||r.name||("#"+r.acct_id))}</option>`).join("")}</optgroup>`).join("");
+  $("#msel").onchange=()=>{ mAcct=Number($("#msel").value); renderMMain(); };
+}
+function renderMMain(){
+  const host=$("#mmain");
+  if(mAcct==null){ host.innerHTML=`<div class="mpanel">no account selected</div>`; return; }
+  const a=vAll(`SELECT shortname,name FROM accts WHERE acct_id=${Number(mAcct)}`)[0]||{};
+  const tabs=[["edit","Edit"],["reports","Reports"]];
+  if(!tabs.some(([k])=>k===mTab)) mTab="edit";
+  host.innerHTML=`
+    <div class="mhead"><span class="nm">${vEsc(a.shortname||"")}</span><span class="full">${vEsc(a.name||"")}</span></div>
+    <div class="mtabs">${tabs.map(([k,l])=>`<button class="mtab${k===mTab?" active":""}" data-mtab="${k}">${l}</button>`).join("")}</div>
+    <div class="mpanel">${tabs.find(([k])=>k===mTab)[1]}</div>`;
+  host.querySelectorAll(".mtab").forEach(b=>b.onclick=()=>{ mTab=b.dataset.mtab; renderMMain(); });
+}
+function renderSSel(){
+  const rows=vAll(`SELECT t.stmt_type_id, t."type", i.shortname AS inst
+                   FROM stmt_types t LEFT JOIN insts i ON i.inst_id=t.inst_id
+                   ORDER BY t.stmt_type_id`);
+  // with no statement types yet, default straight to the new-type form
+  if(!rows.length && mStmtType==null) mStmtType="new";
+  $("#msel").innerHTML=rows.map(r=>`<option value="${r.stmt_type_id}"${r.stmt_type_id===mStmtType?" selected":""}>${vEsc(r["type"]||("#"+r.stmt_type_id))}</option>`).join("")
+    +`<option value="new"${mStmtType==="new"?" selected":""}>+ New statement type…</option>`;
+  const pick=()=>{ const v=$("#msel").value; mStmtType=(v==="new")?"new":Number(v); renderSMain(); };
+  $("#msel").onchange=pick;
+  // a tap that re-selects the already-selected option fires no change; catch it
+  $("#msel").onclick=()=>{ if($("#msel").value==="new" && mStmtType!=="new") pick(); };
+}
+function sMonthIdx(pe){ return { y:+String(pe).slice(0,4), m:+String(pe).slice(5,7)-1 }; }
+function sBuildCells(rows){
+  const by={};
+  rows.forEach(r=>{
+    const {y,m}=sMonthIdx(r.period_end);
+    (by[y]=by[y]||Array.from({length:12},()=>null))[m]={ stmt_id:r.stmt_id, status:(r.overall==="PASS"?"ok":"fail"), attn:r.attention||0, chain:!!r.chain_break };
+  });
+  return Object.keys(by).sort().map(y=>({ year:+y, cells:by[y] }));
+}
+function sStripHTML(years, sel){
+  const L="JFMAMJJASOND";
+  return years.map(yr=>`<div class="tlrow"><div class="tlyear">${yr.year}</div>${
+    yr.cells.map((c,i)=>{
+      if(!c) return `<div class="tlcell">${L[i]}</div>`;
+      const cls="tlcell "+c.status+(c.stmt_id===sel?" sel":"")+(c.chain?" chain":"");
+      const b=c.attn?`<span class="tlbadge">${c.attn}</span>`:"";
+      return `<div class="${cls}" data-stmt="${c.stmt_id}">${L[i]}${b}</div>`;
+    }).join("")}</div>`).join("");
+}
+let sSel=null, sLastFile=null, sMode="all", sYear=null;
+function sLastLoad(){
+  const last=vAll(`SELECT loaded_at, source_pdf FROM stmt_load_log WHERE stmt_type_id=${Number(mStmtType)} AND outcome='loaded' ORDER BY log_id DESC LIMIT 1`)[0];
+  if(!last) return "—";
+  const run=vAll(`SELECT outcome, COUNT(*) n FROM stmt_load_log
+    WHERE stmt_type_id=${Number(mStmtType)} AND source_pdf='${String(last.source_pdf).replace(/'/g,"''")}'
+      AND loaded_at >= datetime('${last.loaded_at}','-2 minutes') GROUP BY outcome`);
+  const c={loaded:0,skipped:0,rejected:0}; run.forEach(r=>c[r.outcome]=r.n);
+  return `${vEsc(String(last.loaded_at).slice(0,16))}<br>${vEsc(last.source_pdf||"")}<br>${c.loaded} loaded · ${c.skipped} skipped · ${c.rejected} rejected`;
+}
+function sPeriodicity(){
+  const ds=vAll(`SELECT CAST(julianday(period_end)-julianday(period_start) AS INT) d
+                 FROM stmts WHERE stmt_type_id=${Number(mStmtType)} ORDER BY d`).map(r=>r.d);
+  if(!ds.length) return "—";
+  const m=ds[Math.floor(ds.length/2)];
+  if(m>=25&&m<=35) return "Monthly";
+  if(m>=80&&m<=100) return "Quarterly";
+  if(m>=350&&m<=380) return "Annual";
+  return "Other";
+}
+function renderSNewForm(){
+  const host=$("#mmain");
+  const accts=vAll(`SELECT acct_id, shortname, stmt_type_id FROM accts ORDER BY acct_id`);
+  host.innerHTML=`
+    <div class="mhead"><span class="nm">New statement type</span></div>
+    <div class="mform">
+      <span>Accounts in new statement</span>
+      <div id="ntAccts" class="ntlist">${accts.map(a=>`<label class="ntrow"><input type="checkbox" value="${a.acct_id}"><span>${vEsc(a.shortname)}${a.stmt_type_id?" \u00b7 linked":""}</span></label>`).join("")}</div>
+      <span class="mload mtop"><label>Upload<input type="file" accept=".pdf" multiple onchange="sNewUpload(this)"></label></span>
+    </div>
+    <div class="mpanel" id="ntMsg"></div>`;
+}
+async function sNewUpload(inp){
+  const sel=[...$("#ntAccts").querySelectorAll("input:checked")].map(o=>Number(o.value));
+  const msg=$("#ntMsg");
+  if(!sel.length){ if(msg) msg.textContent="Select at least one account this statement fills first."; inp.value=""; return; }
+  // hold the picked accounts so the parser links exactly these (and detects any extra)
+  window.__newTypeAccts = sel;
+  await sAddFiles(inp);
+  window.__newTypeAccts = null;
+  // land on the statement type just loaded into (newest by id), not the new-type form
+  const t = vAll(`SELECT stmt_type_id FROM stmt_types ORDER BY stmt_type_id DESC LIMIT 1`)[0];
+  if(t) mStmtType = t.stmt_type_id;
+  renderSSel(); renderSMain();
+}
+function renderSMain(){
+  const host=$("#mmain");
+  if(mStmtType==="new"){ renderSNewForm(); return; }
+  if(mStmtType==null){ host.innerHTML=`<div class="mpanel">no statement type</div>`; return; }
+  const t=vAll(`SELECT t."type", t.path, i.shortname AS inst FROM stmt_types t LEFT JOIN insts i ON i.inst_id=t.inst_id WHERE t.stmt_type_id=${Number(mStmtType)}`)[0]||{};
+  const tAccts=vAll(`SELECT shortname FROM accts WHERE stmt_type_id=${Number(mStmtType)} ORDER BY acct_id`).map(r=>r.shortname);
+  const rows=vAll(`
+    SELECT s.stmt_id, s.period_end, r.overall,
+      (SELECT COUNT(*) FROM cash_txns ct LEFT JOIN cashtxn_types k ON k.cashtxn_type_id=ct.cashtxn_type_id
+         WHERE ct.stmt_id=s.stmt_id
+         AND (ct.cashtxn_type_id IS NULL
+              OR (k.family='Internal' AND ct.offset_acct_id IS NULL)
+              OR (k.family='External' AND ct.entity_id IS NULL))) AS attention,
+      EXISTS(SELECT 1 FROM stmt_bals b2
+             JOIN stmts s1 ON s1.stmt_type_id=s.stmt_type_id
+              AND s1.period_start=(SELECT MAX(period_start) FROM stmts WHERE stmt_type_id=s.stmt_type_id AND period_start<s.period_start)
+             JOIN stmt_bals b1 ON b1.stmt_id=s1.stmt_id AND b1.acct_id=b2.acct_id
+             WHERE b2.stmt_id=s.stmt_id AND b1.closing_bal<>b2.opening_bal) AS chain_break
+    FROM stmts s LEFT JOIN v_reconciliation r ON r.stmt_id=s.stmt_id
+    WHERE s.stmt_type_id=${Number(mStmtType)} ORDER BY s.period_start`);
+  if(rows.length && !rows.some(r=>r.stmt_id===sSel)) sSel=rows[rows.length-1].stmt_id;
+  const MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const yearList=[...new Set(rows.map(r=>+String(r.period_end).slice(0,4)))].sort();
+  const selRow=rows.find(r=>r.stmt_id===sSel);
+  const oneYear=selRow?+String(selRow.period_end).slice(0,4):(yearList[yearList.length-1]||null);
+  const selYear = sMode==="year" ? sYear : (sMode==="all" ? (yearList[yearList.length-1]||null) : oneYear);
+  const monthRows=rows.filter(r=>+String(r.period_end).slice(0,4)===selYear);
+  const mOpt=r=>{
+    const m=MN[+String(r.period_end).slice(5,7)-1];
+    return `<option value="${r.stmt_id}"${sMode==="one"&&r.stmt_id===sSel?" selected":""}>${m}</option>`;
+  };
+  const yearOpts=yearList.map(y=>`<option value="${y}"${sMode!=="all"&&y===selYear?" selected":""}>${y}</option>`).join("")
+    +`<option value="ALL"${sMode==="all"?" selected":""}>All</option>`;
+  const monthOpts=`<option value="ALL"${sMode==="year"?" selected":""}>All</option>`+monthRows.map(mOpt).join("");
+  const selectorHTML=rows.length?`
+    <div class="msels">
+      <select id="syear">${yearOpts}</select>
+      <select id="smonth"${sMode==="all"?" disabled":""}>${monthOpts}</select>
+    </div>`:'<div class="mpanel">nothing loaded</div>';
+  host.innerHTML=`
+    <div class="mhead"><span class="nm">${vEsc(t["type"]||"")}</span>
+      <span class="mload mtop"><label style="text-align:center;line-height:1.15;display:inline-block;">Upload<br>Statements<input type="file" accept=".pdf" multiple onchange="sAddFiles(this)"></label></span>
+      <button class="mload mtop" style="font:inherit;font-size:12px;background:#fff;border:1px solid var(--line);border-radius:7px;padding:6px 12px;cursor:pointer;color:var(--ink);text-align:center;line-height:1.15;" onclick="openProposeRules()">Make<br>Rules</button></div>
+    <div class="minfo">
+      <span class="k">Institution</span><span>${vEsc(t.inst||"\u2014")}</span>
+      <span class="k">Accounts</span><span>${tAccts.map(vEsc).join(", ")||"—"}</span>
+      <span class="k">Folder</span><span>${vEsc(t.path||"—")}</span>
+      <span class="k">Periodicity</span><span>${sPeriodicity()}</span>
+      <span class="k">Loaded</span><span>${rows.length||"none"}</span>
+      <span class="k">Most recent</span><span>${rows.length?vEsc(rows[rows.length-1].period_end):"—"}</span>
+      <span class="k">Last load</span><span>${sLastLoad()}</span>
+    </div>
+
+    ${selectorHTML}
+    <div id="sdet"></div>`;
+  const sy=$("#syear"), sm=$("#smonth");
+  if(sy) sy.onchange=()=>{
+    if(sy.value==="ALL"){ sMode="all"; renderSMain(); return; }
+    const y=Number(sy.value);
+    const last=rows.filter(r=>+String(r.period_end).slice(0,4)===y).pop();
+    if(last){ sMode="one"; sSel=last.stmt_id; renderSMain(); } };
+  if(sm) sm.onchange=()=>{
+    if(sm.value==="ALL"){ sMode="year"; sYear=Number(sy.value); renderSMain(); return; }
+    sMode="one"; sSel=Number(sm.value); renderSMain(); };
+  renderSDetail();
+}
+/* ============ PIPELINE (the one implementation: parse → check → load → rules) ============ */
+const Pipeline = (() => {
+
+// ---- layout text: rebuild pdftotext-style lines from positioned items ----
+async function layoutPages(arrayBuffer){
+  // pdf.js and its worker load from the internet on first PDF use (ensurePdf); node harness sets its own pdfjsLib/workerSrc
+  await ensurePdf();
+  const doc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  const pages = [];
+  for (let p = 1; p <= doc.numPages; p++){
+    const page = await doc.getPage(p);
+    const tc = await page.getTextContent();
+    const its = tc.items.filter(it=>it.str && it.str.trim())
+      .map(it=>({ x: it.transform[4], y: it.transform[5], str: it.str }))
+      .sort((a,b)=>b.y-a.y || a.x-b.x);
+    const clusters = [];                 // rows by nearness: new row when y drops > 3.5pt
+    for (const it of its){
+      const c = clusters[clusters.length-1];
+      if (c && (c.y - it.y) <= 3.5) c.items.push(it);
+      else clusters.push({ y: it.y, items: [it] });
+    }
+    const lines = [];
+    for (const c of clusters){
+      const items = c.items.sort((a,b)=>a.x-b.x);
+      let line = "";
+      for (const it of items){
+        const col = Math.max(Math.round(it.x / 4.4), line.length ? line.length + 1 : 0);
+        line = line.padEnd(col) + it.str;
+      }
+      lines.push(line);
+    }
+    pages.push(lines.join("\n"));
+  }
+  return pages;
+}
+
+// ---- helpers ----
+const MONEY = /\(?-?[\d,]*\.\d{2}\)?/g;
+const cents = t => {
+  const neg = t.startsWith("(");
+  const v = Math.round(parseFloat(t.replace(/[(),]/g, "")) * 100);
+  return neg ? -v : v;
+};
+const moneyToks = line => { const o=[]; let m; const re=new RegExp(MONEY.source,"g");
+  while((m=re.exec(line))) o.push({i:m.index, t:m[0]}); return o; };
+const monthName = {January:"01",February:"02",March:"03",April:"04",May:"05",June:"06",
+  July:"07",August:"08",September:"09",October:"10",November:"11",December:"12"};
+
+// ---- ML CMA parser (format knowledge for this statement type lives here) ----
+const Q = s => s==null ? "NULL" : "'"+String(s).replace(/'/g,"''")+"'";
+// Map a printed money-account product to one of the user's accounts by name.
+// Returns the acct_id, or null when no account fits (caller halts and asks).
+function productToAcct(product, only){
+  let accts = vAll(`SELECT acct_id, name, shortname FROM accts`);
+  if (only && only.length) accts = accts.filter(a=>only.includes(a.acct_id));
+  const want = w => accts.find(a => (a.name+" "+a.shortname).toLowerCase().includes(w));
+  if (product==="CASH"){ const a=accts.find(x=>/(^|\b)ml cash\b/i.test(x.shortname)||/\bcash\b/i.test(x.shortname)); return a?a.acct_id:null; }
+  if (product==="ML BANK DEPOSIT PROGRAM"){ const a=want("deposit")&&!/(preferred|fund)/i.test(want("deposit").name)?want("deposit"):accts.find(x=>/mma/i.test(x.shortname)); return a?a.acct_id:null; }
+  if (product==="BLF FEDFUND"){ const a=accts.find(x=>/mmf|fund/i.test(x.shortname+" "+x.name)); return a?a.acct_id:null; }
+  if (product==="PREFERRED DEPOSIT"){ const a=accts.find(x=>/preferred|(\bpd\b)/i.test(x.shortname+" "+x.name)); return a?a.acct_id:null; }
+  return null;
+}
+function refData(pick){
+  // find or create the ML CMA statement type, link the money accounts to it
+  let st = vAll(`SELECT stmt_type_id FROM stmt_types WHERE type='ML CMA'`)[0];
+  if (!st){
+    const inst = vAll(`SELECT inst_id FROM insts WHERE shortname='ML' OR shortname LIKE 'ML%' LIMIT 1`)[0];
+    VDB.run(`INSERT INTO stmt_types(inst_id, "type", path) VALUES (${inst?inst.inst_id:"NULL"}, 'ML CMA', NULL)`);
+    st = vAll(`SELECT last_insert_rowid() stmt_type_id`)[0];
+  }
+  const stid = st.stmt_type_id;
+  const cash = productToAcct("CASH", pick),
+        mma  = productToAcct("ML BANK DEPOSIT PROGRAM", pick),
+        mmf  = productToAcct("BLF FEDFUND", pick),
+        pd   = productToAcct("PREFERRED DEPOSIT", pick);
+  // link whichever base money accounts exist to this statement type
+  for (const a of [cash, mma, mmf, pd]) if (a!=null)
+    VDB.run(`UPDATE accts SET stmt_type_id=${stid} WHERE acct_id=${a} AND stmt_type_id IS NULL`);
+  // section cache, filled on demand by sectionId()
+  const sec = {};
+  for (const r of vAll(`SELECT stmttxn_type_id, stmt_group, subtotal, "type" AS t FROM stmttxn_types`))
+    sec[r.stmt_group+"|"+r.subtotal+"|"+r.t] = r.stmttxn_type_id;
+  return { stid, cash, mma, mmf, pd, sec };
+}
+// section id, created the first time a (group, subtotal, type) is seen
+function sectionId(R, g, sub, typ){
+  const key = g+"|"+sub+"|"+typ;
+  if (R.sec[key]!==undefined) return R.sec[key];
+  VDB.run(`INSERT INTO stmttxn_types(stmt_group, subtotal, "type") VALUES (${Q(g)}, ${Q(sub)}, ${Q(typ)})`);
+  const id = vAll(`SELECT last_insert_rowid() id`)[0].id;
+  R.sec[key] = id; return id;
+}
+
+const CREDIT_LABELS = ["Funds Received","Electronic Transfers","Other Credits"];
+const DEBIT_LABELS  = ["Electronic Transfers","Margin Interest Charged","Other Debits",
+  "Visa Purchases","ATM/Cash Advances","Checks Written/Bill Payment","Advisory and other fees"];
+const CASH_TYPES = {  // PDF transaction-type token -> [group, subtotal, type, descr style]
+  "Direct Deposit":            ["Credits","Electronic Transfers","Direct Deposit","paren"],
+  "Funds Received":            ["Credits","Funds Received","Mobile Check Deposit","title"],
+  "Wire Transfer In":          ["Credits","Electronic Transfers","Wire Transfer In","paren"],
+  "Transfer In":               ["Credits","Electronic Transfers","Transfer In","paren"],
+  "Other Credit":              ["Credits","Other Credits","Other Credit","plain"],
+  "Pre-Authorized Withdrawal": ["Debits","Electronic Transfers","Withdrawal","plain"],
+  "Withdrawal":                ["Debits","Electronic Transfers","Withdrawal","plain"],
+  "Wire Transfer Out":         ["Debits","Electronic Transfers","Wire Transfer Out","plain"],
+  "Wire Transfer Fee":         ["Debits","Advisory and Other Fees","Advisory and Other Fees","plain"],
+  "Other Debit":               ["Debits","Other Debits","Other Debit","plain"],
+  "ATM":                       ["Debits","ATM/Cash Advances","ATM","plain"],
+  "Cash Advance":              ["Debits","ATM/Cash Advances","Cash Advance","plain"],
+  "Visa Purchases":            ["Debits","Visa Purchases","Visa Purchases","plain"],
+};
+
+function parseMLCMA(pages, sourcePdf, pick){
+  const R = refData(pick);
+  const period = txt => {
+    const m = txt.match(/([A-Z][a-z]+) (\d{1,2}), (\d{4})\s*-\s*([A-Z][a-z]+) (\d{1,2}), (\d{4})/);
+    if (!m) return null;
+    const f = (mo,d,y)=>`${y}-${monthName[mo]}-${String(d).padStart(2,"0")}`;
+    return [f(m[1],m[2],m[3]), f(m[4],m[5],m[6])];
+  };
+  // split file into statements
+  const starts = [];
+  pages.forEach((p,i)=>{ if (p.includes("PORTFOLIO SUMMARY")) starts.push(i); });
+  if (!starts.length) throw new Error("No ML CMA statements found in this PDF");
+  const groups = starts.map((s,k)=>pages.slice(s, k+1<starts.length?starts[k+1]:pages.length));
+  groups.sort((a,b)=>period(a[0])[0] < period(b[0])[0] ? -1 : 1);
+
+  const months = []; let priorClose = null;
+  for (const g of groups){
+    const [start,end] = period(g[0]);
+    const year = end.slice(0,4);
+    const text = g.join("\n\u000c\n");
+    const m = parseStatement(text, start, end, year, priorClose, R);
+    priorClose = {}; m.bals.forEach(b=>priorClose[b.acct_id]=b.closing_bal);
+    months.push(m);
+  }
+  return { stmt_type_id: R.stid, source_pdf: sourcePdf, months };
+}
+
+function findHead(text, head, from){
+  const re = new RegExp(head.split(/\s+/).map(w=>w.replace(/[-/\\^$*+?.()|[\]{}]/g,"\\$&")).join("\\s+"));
+  const m = re.exec(text.slice(from||0));
+  return m ? (from||0)+m.index : -1;
+}
+function section(text, head, stops){
+  const i = findHead(text, head); if (i<0) return "";
+  let seg = text.slice(i), j = seg.length;
+  for (const s of stops){ const k = findHead(seg, s, head.length); if (k>0 && k<j) j=k; }
+  return seg.slice(0,j);
+}
+
+function parseStatement(text, start, end, year, priorClose, R){
+  // A renumber (account-conversion) statement carries two account-detail sections — the old
+  // number and the new one — for the same underlying accounts. Each starts at an "Opening
+  // Value (" page. Normal statements have one. The section totals are summed across both;
+  // transactions are parsed from both; securities moved between the two numbers are left out,
+  // since that is the renumber itself, not money in or out.
+  const _pages = text.split("\n\u000c\n");
+  const _covers = _pages.map((p,i)=>/Opening Value\s*\(/.test(p)?i:-1).filter(i=>i>=0);
+  const conversion = _covers.length > 1;
+  const chunks = conversion
+    ? _covers.map((s,k)=>_pages.slice(s, k+1<_covers.length?_covers[k+1]:_pages.length).join("\n\u000c\n"))
+    : [text];
+
+  // printed totals
+  const totals = [];
+  const cfLabels = scope => {
+    const got = {};
+    const cf = scope.slice(findHead(scope,"CASH FLOW"));
+    let group = null;
+    for (const raw of cf.split("\n")){
+      const s = raw.trim();
+      if (s.startsWith("CREDITS")) { group="Credits"; continue; }
+      if (s.startsWith("DEBITS"))  { group="Debits";  continue; }
+      if (s.startsWith("OTHER TRANSACTIONS")) break;
+      if (!group) continue;
+      for (const lab of (group==="Credits"?CREDIT_LABELS:DEBIT_LABELS)){
+        if (s.startsWith(lab) && !((group+"|"+lab) in got)){
+          const tok = s.slice(lab.length).trim().split(/\s+/)[0] || "-";
+          got[group+"|"+lab] = tok==="-" ? 0 : cents(tok);
+          break;
+        }
+      }
+    }
+    return got;
+  };
+  const got = {};
+  if (conversion){
+    for (const scope of chunks){ const g=cfLabels(scope); for (const k in g) got[k]=(got[k]||0)+g[k]; }
+  } else {
+    Object.assign(got, cfLabels(text));
+  }
+  // income subtotals: read the first printed "this report" figure (not summed — a section that
+  // earned none this period prints only its year-to-date figure, which must not be added in)
+  for (const sub of ["Taxable Interest","Taxable Dividends"]){
+    const m = text.match(new RegExp(`Subtotal \\(${sub}\\)\\s+(\\(?[\\d,]*\\.\\d{2}\\)?)`));
+    got["Income|"+sub] = m ? cents(m[1]) : 0;
+  }
+  const order = [...CREDIT_LABELS.map(l=>["Credits",l]), ...DEBIT_LABELS.map(l=>["Debits",l]),
+                 ["Income","Taxable Interest"],["Income","Taxable Dividends"]];
+  for (const [g,l] of order) totals.push({stmt_group:g, stmt_type:l, amt: got[g+"|"+l]||0});
+
+  // closing balances: read whichever money products this statement prints
+  const closes = {};
+  {
+    const blk = text.slice(findHead(text,"CASH/MONEY ACCOUNTS")).split("\n").slice(0,20);
+    const take = (s, acct, mid)=>{ const ams = moneyToks(s);
+      if (ams.length) closes[acct] = cents((mid && ams.length>3 ? ams[3] : ams[ams.length-1]).t); };
+    const need = (product, acct, s, mid)=>{
+      if (acct==null) throw new Error(`MISSING ACCOUNT: this statement shows the money account "${product}", `
+        + `which has no account in the database. Create it (or link an existing account), then load again.`);
+      take(s, acct, mid);
+    };
+    for (const raw of blk){
+      const s = raw.trim().replace(/^\+\s*/,"")
+        .replace(/^\S\s+(?=CASH|ML BANK DEPOSIT PROGRAM|PREFERRED DEPOSIT|BLF FEDFUND|FDIC)/,"");  // drop a stray bullet glyph (some scans render it as "B ")
+      if (/^CASH\s/.test(s)) need("CASH", R.cash, s, false);
+      else if (s.startsWith("ML BANK DEPOSIT PROGRAM")) need("ML BANK DEPOSIT PROGRAM", R.mma, s, true);
+      else if (s.startsWith("PREFERRED DEPOSIT")) need("PREFERRED DEPOSIT", R.pd, s, true);
+      else if (s.startsWith("BLF FEDFUND")) need("BLF FEDFUND", R.mmf, s, true);
+      else if (/^TOTAL\b/.test(s)) break;
+    }
+  }
+  // opening balances
+  let opens = {};
+  if (priorClose){
+    opens = {...priorClose};
+    for (const a of Object.keys(closes)) if (opens[a]===undefined) opens[a]=0;   // account born this month
+    for (const a of Object.keys(opens)) if (closes[a]===undefined && opens[a]!==0) closes[a]=0;  // account emptied and dropped from print
+  } else {
+    opens.__first = true;   // resolved after lines are parsed (fund opening = closing minus flows)
+  }
+
+  // transaction lines
+  const lines = [];
+  const emit = (acct,g,sub,typ,date,amt,descr,gen=0,off=null)=>{
+    lines.push({acct_id:acct, stmttxn_type_id:sectionId(R,g,sub,typ), date, amt, descr, generated:gen,
+                offset_acct_id:off});
+  };
+  const D = (mm,dd)=>`${year}-${mm}-${dd}`;
+
+  // cash/other, checks, advisory, dividends — once per account section
+  for (const scope of chunks){
+  // cash/other
+  {
+    const seg = section(scope,"CASH/OTHER TRANSACTIONS",["CHECKS WRITTEN","ADVISORY AND OTHER FEES","YOUR CMA MONEY"]);
+    const rows = seg.split("\n");
+    // Debit/Credit column edges for rows whose direction the column decides
+    let dcCols=null;
+    { const hdr = rows.find(r=>/\bDebit\b/.test(r)&&/\bCredit\b/.test(r));
+      if (hdr) dcCols=[{i:hdr.indexOf("Debit"),n:"D"},{i:hdr.indexOf("Credit"),n:"C"}]; }
+    // older statements print Transaction Type before Description; the header says which side the name is on
+    let descBeforeType=true;
+    { const hdr=rows.find(r=>/\bDescription\b/.test(r)&&/\bTransaction\b/.test(r));
+      if (hdr) descBeforeType = hdr.indexOf("Description") < hdr.indexOf("Transaction"); }
+    const colSign = (line, tok)=>{
+      if (!dcCols) return null;
+      const edge = tok.i + tok.t.length;
+      let best=dcCols[0], bd=1e9;
+      for (const c of dcCols){ const d=Math.abs((c.i+6)-edge); if (d<bd){bd=d;best=c;} }
+      return best.n==="C" ? 1 : -1;
+    };
+    const SUBS=["Funds Received","Electronic Transfers","Other Credits","Other Debits",
+                "Other Debits/Credits","ATM Activity","Visa Purchases/Credits"];
+    let mode="";
+    for (let i=0;i<rows.length;i++){
+      const line = rows[i], st = line.trim();
+      if (SUBS.includes(st)){ mode=st; continue; }
+      const d = st.match(/^(\d{2})\/(\d{2})\b/);
+      if (!d || st.includes("Subtotal") || st.includes("NET TOTAL")) continue;
+      if (/OPENING BALANCE|CLOSING BALANCE|MONTH END SUMMARY/.test(st)) continue;  // card-summary memo rows
+      if (mode==="Other Debits/Credits"){
+        if (/MONTH END SUMMARY DEBIT|Account Transfer|OPENING BALANCE|CLOSING BALANCE/.test(st)) continue;   // memo rows: the cash posts elsewhere or not at all
+        const ams = moneyToks(line); if (!ams.length) continue;
+        const tok = ams[ams.length-1];
+        const m2 = st.match(/^(\d{2})\/(\d{2})\s+(.+?)\s{2,}((?:EXTEND|REPAY) OVERDRAFT LOAN|TFR TO\s+\S+|CMA\s.*ANNUAL FEE|(?:Pre-Authorized )?Withdrawal|Deposit|Other Credit|Other Debit|Transfer \/ Adjustment|Cash In Lieu of Shares|Funds Received)(?:\s{2,}|\s*$)/);
+        if (!m2) throw new Error("unrecognized other debits/credits line: "+st);
+        let amt = Math.abs(cents(tok.t));
+        amt *= colSign(line, tok) ?? (/EXTEND/.test(m2[4]) ? 1 : -1);
+        const dsc = `${m2[3].trim().replace(/\s+/g," ")} — ${m2[4].replace(/\s+/g," ")}`;
+        if (/EXTEND OVERDRAFT LOAN/.test(m2[4]))
+          emit(R.cash,"Credits","Other Credits","Overdraft Loan",D(m2[1],m2[2]),Math.abs(amt),"Overdraft Loan");
+        else if (/REPAY OVERDRAFT LOAN/.test(m2[4]))
+          emit(R.cash,"Debits","Other Debits","Overdraft Repayment",D(m2[1],m2[2]),-Math.abs(amt),"Overdraft Repayment");
+        else if (/ANNUAL FEE/.test(m2[4]))
+          emit(R.cash,"Debits","Advisory and Other Fees","Advisory and Other Fees",D(m2[1],m2[2]),amt,dsc);
+        else if (amt>=0) emit(R.cash,"Credits","Other Credits","Other Credit",D(m2[1],m2[2]),amt,dsc);
+        else emit(R.cash,"Debits","Other Debits","Other Debit",D(m2[1],m2[2]),amt,dsc);
+        continue;
+      }
+      if (mode==="ATM Activity"){
+        if (/OPENING BALANCE|CLOSING BALANCE|MONTH END SUMMARY/.test(st)) continue;
+        const m2 = st.match(/^(\d{2})\/(\d{2})\s+(\d{2})\/(\d{2})\s+(ATM \S+(?:\s+REFUND)?)\s{2,}(.+?)(?:\s{2,}|\s*$)/);
+        const ams = moneyToks(line); if (!m2 || !ams.length) continue;
+        const tok = ams[ams.length-1];
+        const amt = Math.abs(cents(tok.t)) * (colSign(line,tok) ?? (/REFUND/.test(m2[5])?1:-1));
+        emit(R.cash,"Debits","ATM/Cash Advances","ATM",D(m2[3],m2[4]),amt,
+             `${m2[5].replace(/\s+/g," ")} — ${m2[6].trim().replace(/\s+/g," ")}`);
+        continue;
+      }
+      if (mode==="Visa Purchases/Credits"){
+        if (/OPENING BALANCE|CLOSING BALANCE|MONTH END SUMMARY/.test(st)) continue;
+        const m2 = st.match(/^(\d{2})\/(\d{2})\s+(\d{2})\/(\d{2})\s+(.+)$/);
+        const ams = moneyToks(line); if (!m2 || !ams.length) continue;
+        const tok = ams[ams.length-1];
+        const amt = Math.abs(cents(tok.t)) * (colSign(line,tok) ?? -1);
+        const descr = m2[5].slice(0, m2[5].lastIndexOf(tok.t)>0?undefined:undefined)
+          .replace(/\(?[-\d,.]*\.\d{2}\)?\s*$/,"").trim()
+          .replace(/^[^A-Za-z0-9]+/,"").replace(/\s+/g," ");
+        emit(R.cash,"Debits","Visa Purchases","Visa Purchases",D(m2[3],m2[4]),amt,descr);
+        continue;
+      }
+      let hit=null;
+      for (const pt of Object.keys(CASH_TYPES).sort((a,b)=>b.length-a.length)){
+        const m = line.match(new RegExp(`\\s{2,}(${pt.replace(/[-/\\^$*+?.()|[\]{}]/g,"\\$&")})(\\s{2,}|\\s*$)`));
+        if (m){ hit=[pt, line.indexOf(m[1], m.index)]; break; }
+      }
+      if (!hit) throw new Error("unrecognized cash/other line: "+st);
+      const [pt,tpos]=hit;
+      const ams = moneyToks(line);
+      let name;
+      if (descBeforeType){
+        name = line.slice(0,tpos).trim().slice(5).trim().replace(/\s+/g," ");      // Date | Description | Type
+      } else {
+        let rest = line.slice(tpos+pt.length);                                     // Date | Type | Quantity | Description | amount
+        if (ams.length) rest = rest.slice(0, ams[ams.length-1].i-(tpos+pt.length));
+        name = rest.trim().replace(/\s+/g," ");
+      }
+      let amt = cents(ams[ams.length-1].t);
+      let [g,sub,typ,style]=CASH_TYPES[pt];
+      if (mode==="Electronic Transfers" && sub!=="Electronic Transfers"){
+        sub="Electronic Transfers"; typ = amt>=0 ? "Transfer In" : "Transfer Out";  // the printed subtotal owns the row
+        g = amt>=0 ? "Credits" : "Debits";
+      }
+      if (g==="Debits") amt = -Math.abs(amt);
+      let cont="";
+      if (i+1<rows.length){
+        const nxt=rows[i+1].trim();
+        if (nxt && /[A-Za-z]/.test(nxt) && !/^(\d{2})\/(\d{2})\b/.test(nxt) && !moneyToks(nxt).length
+            && !nxt.startsWith("Subtotal") && !nxt.startsWith("NET")){
+          cont=nxt.replace(/\s+/g," "); i++;
+        }
+      }
+      let descr;
+      if (style==="title") descr = name.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
+      else { descr = `${name} — ${pt}`;
+             if (cont) descr += ` (${cont.replace(/,\s*/g,", ")})`; }
+      emit(R.cash,g,sub,typ,D(d[1],d[2]),amt,descr);
+    }
+  }
+  // checks written / bill payment
+  {
+    const seg = section(scope,"CHECKS WRITTEN/BILL PAYMENT",["YOUR CMA MONEY","To report Lost"]);
+    for (const raw of seg.split("\n")){
+      const s = raw.trim();
+      const m = s.match(/^(\d{2})\/(\d{2})\s+(\d{2})\/(\d{2})\s+(Bill Payment|Check)\s+(.+?)\s{2,}/);
+      if (!m) continue;
+      const ams = moneyToks(s); if (!ams.length) continue;
+      emit(R.cash,"Debits","Checks Written/Bill Payment",m[5],D(m[3],m[4]),
+           -Math.abs(cents(ams[ams.length-1].t)), `${m[5]} — ${m[6].trim()}`);
+    }
+  }
+  // advisory and other fees (standalone section in some periods)
+  {
+    const seg = section(scope,"ADVISORY AND OTHER FEES",["CHECKS WRITTEN","YOUR CMA MONEY","DIVIDENDS/INTEREST"]);
+    for (const raw of seg.split("\n")){
+      const s = raw.trim();
+      const m = s.match(/^(\d{2})\/(\d{2})\s+(.+?)\s{2,}(.+?)\s{2,}(\(?[\d,]+\.\d{2}\)?)\s*$/);
+      if (!m || /NET TOTAL/.test(s)) continue;
+      emit(R.cash,"Debits","Advisory and Other Fees","Advisory and Other Fees",D(m[1],m[2]),
+           -Math.abs(cents(m[5])), `${m[3].trim().replace(/\s+/g," ")} — ${m[4].trim().replace(/\s+/g," ")}`);
+    }
+  }
+  // dividends / interest
+  {
+    const seg = section(scope,"DIVIDENDS/INTEREST INCOME TRANSACTIONS",
+                        ["CASH/OTHER","CHECKS WRITTEN","YOUR CMA MONEY"]);
+    const rows = seg.split("\n").map(r=>r.trim());
+    for (const r of rows){
+      let m = r.match(/^(\d{2})\/(\d{2})\s+BANK DEPOSIT INT\w*(?:\s+\d{2}\/\d{2})?\s.*?Bank Interest\s+(\(?[\d,]*\.\d{2}\)?)/);
+      if (!m) m = r.match(/^(\d{2})\/(\d{2})\s+Bank Interest\s{2,}.*?BANK DEPOSIT INT\w*(?:\s+\d{2}\/\d{2})?\s+(\(?[\d,]*\.\d{2}\)?)/);
+      if (m) emit(R.cash,"Income","Taxable Interest","Bank Interest",D(m[1],m[2]),
+                  cents(m[3]),"Bank Deposit Interest — cash portion");
+    }
+    for (const r of rows){
+      let m = r.match(/^(ML BANK DEPOSIT PROGRAM|PREFERRED DEPOSIT)\s+Income Total\s+(\(?[\d,]*\.\d{2}\)?)/);
+      if (!m){
+        const m2 = r.match(/^Income Total\s{2,}(ML BANK DEPOSIT PROGRAM|PREFERRED DEPOSIT)\s+(\(?[\d,]*\.\d{2}\)?)/);
+        if (m2) m = m2;
+      }
+      if (!m) continue;
+      const acct = m[1]==="PREFERRED DEPOSIT" ? R.pd : R.mma;
+      emit(acct,"Income","Taxable Interest","Bank Interest",end, cents(m[2]),
+           m[1]==="PREFERRED DEPOSIT" ? "Preferred Deposit interest" : "ML Bank Deposit Program interest");
+    }
+    for (const r of rows){
+      const m = r.match(/^(\d{2})\/(\d{2})\s+BLF FEDFUND\s+.*?Long Term Capital Gain\s+(\(?[\d,]*\.\d{2}\)?)/);
+      if (!m) continue;
+      let pay="";
+      const k = rows.indexOf(r);
+      for (let j=k+1;j<Math.min(k+4,rows.length);j++){
+        const pm = rows[j].match(/PAY DATE (\d{2}\/\d{2}\/\d{4})/); if (pm){ pay=pm[1]; break; }
+      }
+      emit(R.cash,"Income","Taxable Dividends","Dividend",D(m[1],m[2]),cents(m[3]),
+           `BLF FedFund long-term capital gain — pay date ${pay}`);
+    }
+    for (let i=0;i<rows.length;i++){
+      const m = rows[i].match(/^(\d{2})\/(\d{2})\s+BLF FEDFUND\s+Dividend\s+(\(?[\d,]*\.\d{2}\)?)/);
+      if (!m) continue;
+      let pay="";
+      for (let j=i+1;j<Math.min(i+4,rows.length);j++){
+        const pm = rows[j].match(/PAY DATE (\d{2}\/\d{2}\/\d{4})/);
+        if (pm){ pay=pm[1]; break; }
+      }
+      emit(R.cash,"Income","Taxable Dividends","Dividend",D(m[1],m[2]),cents(m[3]),
+           `BLF FedFund dividend — pay date ${pay}`);
+    }
+  }
+  }  // end per-section loop
+  // sweep pair helper
+  const sweepPair = (acct,date,amt,descr)=>{
+    if (amt>=0){ emit(acct,"Credits","Sweep","Deposit",date,amt,descr,0,R.cash);
+                 emit(R.cash,"Debits","Sweep","Withdrawal",date,-amt,descr,1,acct); }
+    else       { emit(acct,"Debits","Sweep","Withdrawal",date,amt,descr,0,R.cash);
+                 emit(R.cash,"Credits","Sweep","Deposit",date,-amt,descr,1,acct); }
+  };
+  // two-column money sections: a row's printed product decides its account
+  const PRODUCTS = [["ML BANK DEPOSIT PROGRAM",R.mma],["PREFERRED DEPOSIT",R.pd],["BLF FEDFUND",R.mmf]];
+  const twoCol = (scope, head, colA, colB)=>{
+    const seg = section(scope, head, ["NET TOTAL"]);
+    const rows = seg.split("\n");
+    const hdr = rows.find(r=>r.includes(colA)&&r.includes(colB));
+    if (!hdr) return;
+    const cols=[]; const re=new RegExp(`${colA}|${colB}`,"g"); let m;
+    while((m=re.exec(hdr))) cols.push({i:m.index, n:m[0]});
+    for (const r of rows){
+      const re2 = /(\d{2})\/(\d{2})\s+(ML BANK DEPOSIT PROGRAM|PREFERRED DEPOSIT|BLF FEDFUND)\s+(\(?[\d,]+\.\d{2}\)?)/g;
+      let mm;
+      while((mm=re2.exec(r))){
+        const acct = (PRODUCTS.find(p=>p[0]===mm[3])||[])[1];
+        if (acct==null) throw new Error("money section row for unknown account: "+mm[3]);
+        const edge = mm.index + mm[0].length;
+        let best=cols[0], bd=1e9;
+        for (const c of cols){ const d=Math.abs((c.i+c.n.length)-edge); if (d<bd){bd=d;best=c;} }
+        let amt = cents(mm[4]);
+        amt = best.n===colA ? -Math.abs(amt) : Math.abs(amt);
+        sweepPair(acct, D(mm[1],mm[2]), amt, mm[3]);
+      }
+    }
+  };
+  // money sweeps and reinvested dividends — once per account section
+  for (const scope of chunks){
+    twoCol(scope, "YOUR CMA MONEY ACCOUNT TRANSACTIONS","Withdrawals","Deposits");
+    twoCol(scope, "YOUR CMA MONEY FUND TRANSACTIONS","Sales","Purchases");
+    // reinvested dividends buy fund shares
+    const re = /(\d{2})\/(\d{2})\s+BLF FEDFUND\s+Reinvestment Share\(s\)[\s\S]{0,200}?AGENT REINV AM(?:OUN)?T\s+\$([\d,]+\.\d{2})/g;
+    let m; while((m=re.exec(scope))) sweepPair(R.mmf, D(m[1],m[2]), cents(m[3]), "BLF FEDFUND");
+  }
+
+  if (opens.__first){
+    delete opens.__first;
+    const flows = a => lines.filter(l=>l.acct_id===a).reduce((s,l)=>s+l.amt,0);
+    if (conversion){
+      // Renumber month: every money account opened the period under the old number, so its
+      // true opening is the closing minus this period's flows (the securities moved between
+      // the two numbers are excluded above, so they net out). The prior month is in the gap,
+      // so this is how the opening is set rather than chained from a printed prior close.
+      for (const a of Object.keys(closes)) opens[a] = (closes[a]||0) - flows(+a);
+    } else {
+    const num = re => { const m=text.match(re); return m && m[1]!=="-" ? parseInt(m[1].replace(/,/g,""))*100 : 0; };
+    const mmaOpen = num(/TOTAL ML Bank Deposit Program\s+([\d,]+|-)/);
+    const pdOpen  = num(/TOTAL Preferred Deposit\s+([\d,]+|-)/);
+    const t = text.match(/Opening Cash\/Money Accounts\s+\$?(\(?[\d,]+\.\d{2}\)?|-)/);
+    const total = t && t[1]!=="-" ? cents(t[1]) : 0;
+    const mmfOpen = closes[R.mmf]!==undefined ? closes[R.mmf]-flows(R.mmf) : 0;
+    opens[R.mma]=mmaOpen;
+    if (R.pd!=null && (pdOpen || closes[R.pd]!==undefined)) opens[R.pd]=pdOpen;
+    if (closes[R.mmf]!==undefined) opens[R.mmf]=mmfOpen;
+    opens[R.cash]= total - mmaOpen - pdOpen - mmfOpen;
+    for (const a of Object.keys(closes)) if (opens[a]===undefined) opens[a]=0;
+    }
+  }
+  return { period_start:start, period_end:end,
+           bals: [...new Set([...Object.keys(opens),...Object.keys(closes)])].sort((a,b)=>a-b)
+                 .map(a=>({acct_id:+a, opening_bal:opens[a]||0, closing_bal:closes[a]||0})),
+           totals, lines };
+}
+
+// ---- loader: five checks, insert, log (mirrors what the statement demands) ----
+function loadBundle(bundle){
+  const report = [];
+  const sub={}, grp={};
+  for (const r of vAll(`SELECT stmttxn_type_id id, stmt_group g, subtotal s FROM stmttxn_types`)){
+    sub[r.id]=r.s; grp[r.id]=r.g;
+  }
+  const q = s => s==null ? "NULL" : "'"+String(s).replace(/'/g,"''")+"'";
+  const logRow = (m,outcome,detail,checks,chain)=>{
+    const c = checks||{};
+    VDB.run(`INSERT INTO stmt_load_log(stmt_type_id, source_pdf, period_start, period_end,
+      bals, cash_flow, identity, sweeps, opening_chain, outcome, detail) VALUES (
+      ${bundle.stmt_type_id}, ${q(bundle.source_pdf)}, ${q(m.period_start)}, ${q(m.period_end)},
+      ${q(c.bals)}, ${q(c.cash_flow)}, ${q(c.identity)}, ${q(c.sweeps)}, ${q(chain)},
+      ${q(outcome)}, ${q(detail)})`);
+  };
+  for (const m of bundle.months){
+    const tag = m.period_start+".."+m.period_end;
+    const dup = vAll(`SELECT 1 x FROM stmts WHERE stmt_type_id=${bundle.stmt_type_id}
+      AND period_start=${q(m.period_start)} AND period_end=${q(m.period_end)}`);
+    if (dup.length){ logRow(m,"skipped","already in database");
+      report.push([tag,"SKIPPED","already in database"]); continue; }
+
+    const fails=[]; const checks={};
+    {
+      const gaps=[];
+      for (const b of m.bals){
+        const s = m.lines.filter(l=>l.acct_id===b.acct_id).reduce((a,l)=>a+l.amt,0);
+        if (b.opening_bal+s!==b.closing_bal)
+          gaps.push(`bals acct ${b.acct_id}: computed ${b.opening_bal+s} vs printed ${b.closing_bal}`);
+      }
+      checks.bals=gaps.length?"FAIL":"PASS"; fails.push(...gaps);
+    }
+    {
+      const gaps=[];
+      for (const t of m.totals){
+        const s = m.lines.filter(l=>grp[l.stmttxn_type_id].toUpperCase()===t.stmt_group.toUpperCase()
+          && sub[l.stmttxn_type_id].toUpperCase()===t.stmt_type.toUpperCase()).reduce((a,l)=>a+l.amt,0);
+        if (s!==t.amt) gaps.push(`cash_flow ${t.stmt_group}/${t.stmt_type}: computed ${s} vs printed ${t.amt}`);
+      }
+      checks.cash_flow=gaps.length?"FAIL":"PASS"; fails.push(...gaps);
+    }
+    {
+      const delta = m.bals.reduce((a,b)=>a+b.closing_bal-b.opening_bal,0);
+      const ns = m.lines.filter(l=>sub[l.stmttxn_type_id]!=="Sweep").reduce((a,l)=>a+l.amt,0);
+      checks.identity = delta===ns?"PASS":"FAIL";
+      if (delta!==ns) fails.push(`identity: balance change ${delta} vs non-sweep flow ${ns}`);
+    }
+    {
+      const sw = m.lines.filter(l=>sub[l.stmttxn_type_id]==="Sweep").reduce((a,l)=>a+l.amt,0);
+      checks.sweeps = sw===0?"PASS":"FAIL";
+      if (sw!==0) fails.push(`sweeps: legs sum to ${sw}, expected 0`);
+    }
+    let chain="NO PRIOR";
+    {
+      const prior = vAll(`SELECT stmt_id FROM stmts WHERE stmt_type_id=${bundle.stmt_type_id}
+        AND date(period_end,'+1 day')=date(${q(m.period_start)})`);
+      if (prior.length){
+        chain="PASS";
+        const closing={};
+        for (const r of vAll(`SELECT acct_id, closing_bal FROM stmt_bals WHERE stmt_id=${prior[0].stmt_id}`))
+          closing[r.acct_id]=r.closing_bal;
+        for (const b of m.bals){
+          if (closing[b.acct_id]!==undefined && closing[b.acct_id]!==b.opening_bal){
+            chain="FAIL";
+            fails.push(`chain acct ${b.acct_id}: opening ${b.opening_bal} vs prior closing ${closing[b.acct_id]}`);
+          }
+        }
+      }
+    }
+    if (fails.length){ logRow(m,"rejected",fails.join("; "),checks,chain);
+      report.push([tag,"REJECTED",fails.join("; ")]); continue; }
+
+    VDB.run(`INSERT INTO stmts(stmt_type_id, period_start, period_end, source_pdf)
+      VALUES (${bundle.stmt_type_id}, ${q(m.period_start)}, ${q(m.period_end)}, ${q(bundle.source_pdf)})`);
+    const sid = vAll(`SELECT last_insert_rowid() id`)[0].id;
+    for (const b of m.bals)
+      VDB.run(`INSERT INTO stmt_bals VALUES (${sid}, ${b.acct_id}, ${b.opening_bal}, ${b.closing_bal})`);
+    for (const t of m.totals)
+      VDB.run(`INSERT INTO stmt_totals VALUES (${sid}, ${q(t.stmt_group)}, ${q(t.stmt_type)}, ${t.amt})`);
+    for (const l of m.lines)
+      VDB.run(`INSERT INTO cash_txns(acct_id, stmt_id, offset_acct_id, stmttxn_type_id, date, amt, descr, generated)
+        VALUES (${l.acct_id}, ${sid}, ${l.offset_acct_id==null?"NULL":l.offset_acct_id},
+                ${l.stmttxn_type_id}, ${q(l.date)}, ${l.amt}, ${q(l.descr)}, ${l.generated||0})`);
+    logRow(m,"loaded",`${m.lines.length} lines`,checks,chain);
+    report.push([tag,"LOADED",`${m.lines.length} lines`+(chain==="NO PRIOR"?"; opening not chain-validated (no prior period in DB)":"")]);
+  }
+  return report;
+}
+
+// ---- rules (stage 1 type, stage 2 offset/entity by family) ----
+function patMatch(rule, descr){
+  const p = rule.descr_pattern, d = descr||"";
+  if (p==null) return true;
+  if (rule.match_type==="substring") return d.toLowerCase().includes(p.toLowerCase());
+  if (rule.match_type==="word") return new RegExp("\\b"+p.replace(/[-/\\^$*+?.()|[\]{}]/g,"\\$&")+"\\b","i").test(d);
+  if (rule.match_type==="regex"){ try{ return new RegExp(p,"i").test(d); }catch(e){ return false; } }
+  return false;
+}
+function applyRules(){
+  let changed=0;
+  // re-derive: recompute the rule-assigned fields every run so a more-specific rule can correct a row a
+  // broad rule got wrong. Hand-edited rows (edited=1) and the sealed sweep offsets (generated=1) are left alone.
+  VDB.run(`UPDATE cash_txns SET cashtxn_type_id=NULL, entity_id=NULL WHERE edited=0`);
+  VDB.run(`UPDATE cash_txns SET offset_acct_id=NULL WHERE edited=0 AND generated=0`);
+  const trules = vAll(`SELECT * FROM cashtxn_type_rules WHERE active=1 ORDER BY priority, rule_id`);
+  for (const row of vAll(`SELECT txn_id, acct_id, amt, descr FROM cash_txns WHERE cashtxn_type_id IS NULL`)){
+    for (const rule of trules){
+      if (!patMatch(rule,row.descr)) continue;
+      if (rule.sign && ((row.amt>=0)!==(rule.sign==="+"))) continue;
+      if (rule.acct_id && rule.acct_id!==row.acct_id) continue;
+      VDB.run(`UPDATE cash_txns SET cashtxn_type_id=${rule.cashtxn_type_id} WHERE txn_id=${row.txn_id}`);
+      changed++; break;
+    }
+  }
+  const orules = vAll(`SELECT * FROM offset_acct_rules WHERE active=1 ORDER BY priority, rule_id`);
+  const erules = vAll(`SELECT * FROM entity_rules WHERE active=1 ORDER BY priority, rule_id`);
+  for (const row of vAll(`SELECT ct.txn_id, ct.acct_id, ct.descr, k.family
+      FROM cash_txns ct JOIN cashtxn_types k ON k.cashtxn_type_id=ct.cashtxn_type_id
+      WHERE ct.offset_acct_id IS NULL AND ct.entity_id IS NULL`)){
+    if (row.family==="Internal"){
+      for (const rule of orules){
+        if (!patMatch(rule,row.descr)) continue;
+        if (rule.offset_acct_id===row.acct_id) continue;
+        VDB.run(`UPDATE cash_txns SET offset_acct_id=${rule.offset_acct_id} WHERE txn_id=${row.txn_id}`);
+        changed++; break;
+      }
+    } else if (row.family==="External"){
+      for (const rule of erules){
+        if (!patMatch(rule,row.descr)) continue;
+        VDB.run(`UPDATE cash_txns SET entity_id=${rule.entity_id} WHERE txn_id=${row.txn_id}`);
+        changed++; break;
+      }
+    }
+  }
+  return changed;
+}
+
+// ---- entry point: file -> parse -> load -> rules ----
+async function runLoad(file){
+  const raw = file.buf ? file.buf : await file.arrayBuffer();
+  const buf = raw.slice(0);          // own copy each run: survives DB export/import (no detach)
+  const name = file.name;
+  const pages = await layoutPages(buf);
+  const snapshot = VDB.export();
+  let bundle;
+  try { bundle = parseMLCMA(pages, file.name, (typeof window!=="undefined" && window.__newTypeAccts) || null); }
+  catch(e){
+    const SQL = await SQLP; VDB = new SQL.Database(snapshot);   // roll back, save nothing
+    const m = String(e.message).match(/^MISSING ACCOUNT: this statement shows the money account "([^"]+)"/);
+    if (m) return { missingAccount: m[1], file:name, buf: raw.slice(0) };
+    return { parseError: e.message, file:name };
+  }
+  const report = loadBundle(bundle);
+  const ruleChanges = applyRules();
+  return { report, ruleChanges, months: bundle.months.length };
+}
+
+return { runLoad, layoutPages, parseMLCMA, loadBundle, applyRules };
+})();
+/* ============ end PIPELINE ============ */
+
+/* ============ Propose Rules panel ============ */
+let PR = null;
+
+function prLead(descr){
+  const d=(descr||"").trim();
+  let cut=d.length;
+  for(let i=0;i<d.length;i++){ const ch=d[i];
+    if(ch==="-"||ch==="\u2014"||ch==="\u2013"||(ch>="0"&&ch<="9")){ cut=i; break; } }
+  let p=d.slice(0,cut).replace(/\s+/g," ").trim();
+  if(!p){ p=(d.split(/\s+/)[0]||d); }
+  return p;
+}
+function prIsRegex(p){ return /\\[dwsbDWSB]|\.\*|\.\+|\.\?|[\[\]{}|^$]/.test(p||""); }
+function prMatch(pat, mt, sign, descr, amt){
+  const p=pat, d=descr||""; let ok;
+  if(p==null||p==="") ok=true;
+  else if(mt==="word") ok=new RegExp("\\b"+p.replace(/[-/\\^$*+?.()|[\]{}]/g,"\\$&")+"\\b","i").test(d);
+  else if(mt==="regex"){ try{ ok=new RegExp(p,"i").test(d); }catch(e){ ok=false; } }
+  else ok=d.toLowerCase().includes(p.toLowerCase());
+  if(!ok) return false;
+  if(sign && ((amt>=0)!==(sign==="+"))) return false;
+  return true;
+}
+function prSet(pat, mt, sign){
+  const s=new Set();
+  for(const t of PR.allTxns){ if(prMatch(pat,mt,sign,t.descr,t.amt)) s.add(t.txn_id); }
+  return s;
+}
+function prSubset(a,b){ if(a.size>=b.size) return false; for(const x of a) if(!b.has(x)) return false; return true; }
+
+function prMine(){
+  return vAll(`SELECT ct.txn_id, ct.acct_id, a.shortname AS acct, ct.date, ct.amt, ct.descr, k.family AS family,
+       sc.stmt_group AS grp, sc.subtotal AS sub, sc."type" AS leaf
+    FROM cash_txns ct
+    JOIN accts a ON a.acct_id=ct.acct_id
+    LEFT JOIN cashtxn_types k ON k.cashtxn_type_id=ct.cashtxn_type_id
+    LEFT JOIN stmttxn_types sc ON sc.stmttxn_type_id=ct.stmttxn_type_id
+    WHERE ct.cashtxn_type_id IS NULL
+       OR (k.family='Internal' AND ct.offset_acct_id IS NULL)
+       OR (k.family='External' AND ct.entity_id IS NULL)`);
+}
+function prClusters(rows){
+  const map=new Map();
+  for(const r of rows){
+    const lead=prLead(r.descr), key=lead.toLowerCase();
+    if(!map.has(key)) map.set(key,{pattern:lead, rows:[]});
+    map.get(key).rows.push(r);
+  }
+  const out=[];
+  for(const c of map.values()){
+    if(c.rows.length<1) continue;
+    const signs=new Set(c.rows.map(r=> r.amt>=0?"+":"-"));
+    const secset=new Set(c.rows.map(r=> [r.grp,r.sub,r.leaf].filter(Boolean).join(" / ")).filter(Boolean));
+    const seen=new Set(); const examples=[];
+    for(const r of c.rows){ const d=r.descr||""; if(seen.has(d)) continue; seen.add(d);
+      if(examples.length<10) examples.push({date:r.date, acct:r.acct, amt:r.amt, descr:d,
+        section:[r.grp,r.sub,r.leaf].filter(Boolean).join(" / ")}); }
+    out.push({ pattern:c.pattern, key:c.pattern.toLowerCase(),
+      sign: signs.size===1?[...signs][0]:null, count:c.rows.length,
+      section: secset.size===1?[...secset][0]:(secset.size? secset.size+" sections":"\u2014"),
+      distinct: seen.size, examples });
+  }
+  out.sort((a,b)=> b.count-a.count || b.pattern.length-a.pattern.length || a.pattern.localeCompare(b.pattern));
+  return out;
+}
+function blankChoice(c){ return { pattern:c.pattern, typeId:null, family:null, target:null,
+    newOpen:false, newName:"", newShort:"", newType:null, warn:"" }; }
+
+function openProposeRules(){
+  if(!state.loaded || !VDB){ return; }
+  PR={ clusters:[], choice:[], skipped:new Set(),
+       allTxns: vAll("SELECT txn_id, amt, descr FROM cash_txns"),
+       types: vAll('SELECT cashtxn_type_id AS id, "type" AS nm, family FROM cashtxn_types ORDER BY family DESC, cashtxn_type_id'),
+       accts: vAll("SELECT acct_id AS id, shortname AS nm FROM accts ORDER BY acct_id"),
+       etypes: vAll('SELECT entity_type_id AS id, "type" AS nm FROM entity_types ORDER BY entity_type_id') };
+  const ovl=document.createElement("div"); ovl.className="movl"; ovl.id="prOvl";
+  ovl.innerHTML=`<div class="prbox">
+    <div class="prtop"><div><div class="ttl">Propose Rules</div><div class="sub" id="prSub"></div></div>
+      <button id="prClose">Close</button></div>
+    <div id="prList"></div></div>`;
+  document.body.appendChild(ovl);
+  $("#prClose").onclick=()=>ovl.remove();
+  prRebuild();
+}
+function prEntities(){ return vAll("SELECT entity_id AS id, COALESCE(shortname,name) AS nm FROM entities ORDER BY entity_id"); }
+
+function prRebuild(){               // initial build: sorted order, blank choices
+  if(PR.skipped) PR.skipped.clear();
+  PR.clusters=prClusters(prMine());
+  PR.choice=PR.clusters.map(c=>blankChoice(c));
+  prRenderList();
+}
+function prRefresh(acceptedKey){     // after accept: keep card order + other choices, drop emptied, reset accepted
+  const fresh=prClusters(prMine());
+  const byKey=new Map(fresh.map(c=>[c.key,c]));
+  const nC=[], nCh=[];
+  PR.clusters.forEach((c,idx)=>{
+    const f=byKey.get(c.key);
+    if(!f) return;                  // every row cleared -> card goes away
+    nC.push(f);
+    nCh.push(c.key===acceptedKey ? blankChoice(f) : PR.choice[idx]);
+    byKey.delete(c.key);
+  });
+  for(const f of fresh){ if(byKey.has(f.key)){ nC.push(f); nCh.push(blankChoice(f)); } }  // safety; rarely happens
+  PR.clusters=nC; PR.choice=nCh;
+  prRenderList();
+}
+function prRenderList(){
+  const sub=$("#prSub"); if(sub){ const tot=PR.clusters.reduce((s,c)=>s+c.count,0);
+    sub.textContent=`${PR.clusters.length} groups \u00b7 ${tot} rows need attention`; }
+  const list=$("#prList"); if(!list) return;
+  const vis=PR.clusters.map((c,i)=>[c,i]).filter(([c])=>!PR.skipped.has(c.key));
+  if(!vis.length){ list.innerHTML=`<div class="prempty">${PR.clusters.length?"All groups skipped — reopen to see them again.":"Nothing needs attention."}</div>`; return; }
+  list.innerHTML=vis.map(([c,i])=>prCardHTML(i)).join("");
+  vis.forEach(([c,i])=>prWire(i));
+}
+function prCardHTML(i){
+  const c=PR.clusters[i], ch=PR.choice[i];
+  const ents=prEntities();
+  const typeOpts=`<option value="">type\u2026</option>`+
+    ["Internal","External"].map(fam=>{
+      const opts=PR.types.filter(t=>t.family===fam)
+        .map(t=>`<option value="${t.id}"${ch.typeId===t.id?" selected":""}>${vEsc(t.nm)}</option>`).join("");
+      return `<optgroup label="${fam}">${opts}</optgroup>`;
+    }).join("");
+  let targetCtrl="";
+  if(ch.family==="Internal"){
+    targetCtrl=`<select data-i="${i}" class="prTarget"><option value="">offset account\u2026</option>`+
+      PR.accts.map(a=>`<option value="${a.id}"${ch.target===a.id?" selected":""}>${vEsc(a.nm)}</option>`).join("")+`</select>`;
+  } else if(ch.family==="External"){
+    targetCtrl=`<select data-i="${i}" class="prTarget"><option value="">entity\u2026</option>`+
+      ents.map(e=>`<option value="${e.id}"${ch.target===e.id?" selected":""}>${vEsc(e.nm)}</option>`).join("")+
+      `<option value="__new__">+ new entity</option></select>`;
+  }
+  const newForm = ch.newOpen?`<div class="newe">
+      <input data-i="${i}" class="prNN" placeholder="name" value="${vEsc(ch.newName)}">
+      <input data-i="${i}" class="prNS" placeholder="short" value="${vEsc(ch.newShort)}">
+      <select data-i="${i}" class="prNT"><option value="">type\u2026</option>${PR.etypes.map(t=>`<option value="${t.id}"${ch.newType===t.id?" selected":""}>${vEsc(t.nm)}</option>`).join("")}</select>
+      <button data-i="${i}" class="prAddE">Add entity</button></div>`:"";
+  const exRows=c.examples.map(e=>`<tr>
+      <td class="nowrap">${vEsc(e.date||"")}</td>
+      <td>${vEsc(e.acct||"")}</td>
+      <td class="num">${vMoney(e.amt)}</td>
+      <td class="exd">${vEsc(e.descr)} <button class="excopy" data-i="${i}" data-d="${vEsc(e.descr)}" title="copy into pattern">\u29c9</button></td>
+      <td>${vEsc(e.section)}</td></tr>`).join("");
+  const exTable=`<div class="exwrap"><table class="extab"><thead><tr><th>date</th><th>acct</th><th>amount</th><th>description</th><th>section</th></tr></thead><tbody>${exRows}</tbody></table></div>`
+    +(c.distinct>c.examples.length?`<div class="exmore">+${c.distinct-c.examples.length} more distinct descriptions in this group</div>`:"");
+  return `<div class="prcard" id="prc${i}">
+    <div class="r1">
+      <input class="pat" data-i="${i}" value="${vEsc(ch.pattern)}"><span class="rxtag">${prIsRegex(ch.pattern)?"(regex)":""}</span>
+      <span class="meta">${c.sign?("sign <b>"+c.sign+"</b> \u00b7 "):""}<b>${c.count}</b> rows</span>
+    </div>
+    ${exTable}
+    <div class="r2">
+      <select data-i="${i}" class="prType">${typeOpts}</select>
+      ${targetCtrl}
+      <span class="acts">
+        <button class="acc" data-i="${i}" data-act="accept">Accept</button>
+        <button data-i="${i}" data-act="skip">Skip</button>
+      </span>
+    </div>
+    ${newForm}
+    ${ch.warn?`<div class="warn">${vEsc(ch.warn)}</div>`:""}
+  </div>`;
+}
+function prWire(i){
+  const card=$("#prc"+i); if(!card) return;
+  const pat=card.querySelector(".pat"); if(pat) pat.oninput=e=>{ PR.choice[i].pattern=e.target.value;
+    const rx=card.querySelector(".rxtag"); if(rx) rx.textContent=prIsRegex(e.target.value)?"(regex)":""; };
+  const ty=card.querySelector(".prType"); if(ty) ty.onchange=e=>{
+    const id=Number(e.target.value)||null; PR.choice[i].typeId=id;
+    PR.choice[i].family = id? (PR.types.find(t=>t.id===id)||{}).family : null;
+    PR.choice[i].target=null; PR.choice[i].newOpen=false; prReplaceCard(i);
+  };
+  const tg=card.querySelector(".prTarget"); if(tg) tg.onchange=e=>{
+    if(e.target.value==="__new__"){ PR.choice[i].newOpen=true; PR.choice[i].target=null; prReplaceCard(i); return; }
+    PR.choice[i].target=Number(e.target.value)||null;
+  };
+  const nn=card.querySelector(".prNN"); if(nn) nn.oninput=e=>PR.choice[i].newName=e.target.value;
+  const ns=card.querySelector(".prNS"); if(ns) ns.oninput=e=>PR.choice[i].newShort=e.target.value;
+  const nt=card.querySelector(".prNT"); if(nt) nt.onchange=e=>PR.choice[i].newType=Number(e.target.value)||null;
+  const ae=card.querySelector(".prAddE"); if(ae) ae.onclick=()=>prAddEntity(i);
+  card.querySelectorAll(".excopy").forEach(b=> b.onclick=()=>{
+    const d=b.getAttribute("data-d"); PR.choice[i].pattern=d;
+    const pi=card.querySelector(".pat"); if(pi) pi.value=d;
+    const rx=card.querySelector(".rxtag"); if(rx) rx.textContent=prIsRegex(d)?"(regex)":"";
+  });
+  card.querySelectorAll("[data-act]").forEach(b=> b.onclick=()=>{
+    const act=b.getAttribute("data-act");
+    if(act==="accept") prAccept(i);
+    else if(act==="skip"){ PR.skipped.add(PR.clusters[i].key); prRenderList(); }
+  });
+}
+function prReplaceCard(i){
+  const card=$("#prc"+i); if(!card) return;
+  const tmp=document.createElement("div"); tmp.innerHTML=prCardHTML(i);
+  card.replaceWith(tmp.firstElementChild); prWire(i);
+}
+function prAddEntity(i){
+  const ch=PR.choice[i];
+  const name=(ch.newName||"").trim();
+  if(!name){ ch.warn="Entity name is required."; prReplaceCard(i); return; }
+  const short=(ch.newShort||"").trim();
+  const et=ch.newType;
+  try{
+    VDB.run(`INSERT INTO entities(entity_type_id,name,shortname) VALUES(${et?et:"NULL"}, '${name.replace(/'/g,"''")}', ${short?("'"+short.replace(/'/g,"''")+"'"):"NULL"})`);
+  }catch(e){ ch.warn="Could not add entity: "+(e&&e.message||e); prReplaceCard(i); return; }
+  const nid=vAll("SELECT last_insert_rowid() AS id")[0].id;
+  ch.newOpen=false; ch.target=nid; ch.warn=""; state.unsaved=true;
+  prReplaceCard(i);
+  try{ persistDB(); }catch(e){} try{ chrome(); }catch(e){}
+}
+
+function prExists(table, pat, mt, sign, col, val){
+  const w=[`active=1`, `lower(descr_pattern)=lower('${pat.replace(/'/g,"''")}')`, `match_type='${mt}'`];
+  if(table==="cashtxn_type_rules") w.push(sign?`sign='${sign}'`:`sign IS NULL`);
+  w.push(`${col}=${val}`);
+  return vAll(`SELECT 1 AS x FROM ${table} WHERE ${w.join(" AND ")} LIMIT 1`).length>0;
+}
+function prPriority(table, pat, mt, sign){
+  const newSet=prSet(pat,mt,sign);
+  if(newSet.size===0) return 100;
+  const rules=vAll(`SELECT * FROM ${table} WHERE active=1`);
+  let ceil=Infinity;
+  for(const r of rules){
+    const rs=prSet(r.descr_pattern, r.match_type, (table==="cashtxn_type_rules"?r.sign:null));
+    if(prSubset(newSet,rs)) ceil=Math.min(ceil, r.priority);  // new is more specific -> must precede
+  }
+  return ceil===Infinity?100:Math.max(1, ceil-1);
+}
+async function prAccept(i){
+  const c=PR.clusters[i], ch=PR.choice[i];
+  const pat=(ch.pattern||"").trim();
+  if(!pat){ ch.warn="Pattern is empty."; prReplaceCard(i); return; }
+  if(!ch.typeId){ ch.warn="Pick a type."; prReplaceCard(i); return; }
+  if(!ch.family){ ch.warn="Pick a type."; prReplaceCard(i); return; }
+  if(!ch.target){ ch.warn=ch.family==="Internal"?"Pick an offset account.":"Pick an entity."; prReplaceCard(i); return; }
+  const sign=c.sign;  // store sign only if uniform across the group
+  const mt=prIsRegex(pat)?"regex":"substring";
+  // collision check against already-resolved rows
+  const matched=prSet(pat,mt,sign);
+  const resolved=vAll(`SELECT txn_id, cashtxn_type_id FROM cash_txns WHERE cashtxn_type_id IS NOT NULL`);
+  const conflict=resolved.filter(r=>matched.has(r.txn_id) && r.cashtxn_type_id!==ch.typeId).length;
+  if(conflict>0 && prPriority("cashtxn_type_rules", pat, mt, sign) >= 100){
+    // overlaps rows already given a different type, and neither pattern is more specific than the other,
+    // so priority order can't decide on its own
+    if(!(await uiConfirm(`This pattern overlaps ${conflict} row(s) already given a different type, and neither pattern is more specific. Apply runs rules in priority order — you may need to set priority by hand. Write the rule anyway?`))) return;
+  }
+  const esc=pat.replace(/'/g,"''");
+  // stage 1: type rule
+  if(!prExists("cashtxn_type_rules", pat, mt, sign, "cashtxn_type_id", ch.typeId)){
+    const pri=prPriority("cashtxn_type_rules", pat, mt, sign);
+    VDB.run(`INSERT INTO cashtxn_type_rules(cashtxn_type_id,descr_pattern,match_type,sign,priority,active,note)
+             VALUES(${ch.typeId},'${esc}','${mt}',${sign?("'"+sign+"'"):"NULL"},${pri},1,'proposed')`);
+  }
+  // stage 2: offset (Internal) or entity (External)
+  if(ch.family==="Internal"){
+    if(!prExists("offset_acct_rules", pat, mt, null, "offset_acct_id", ch.target)){
+      const pri=prPriority("offset_acct_rules", pat, mt, null);
+      VDB.run(`INSERT INTO offset_acct_rules(offset_acct_id,descr_pattern,match_type,priority,active,note)
+               VALUES(${ch.target},'${esc}','${mt}',${pri},1,'proposed')`);
+    }
+  } else {
+    if(!prExists("entity_rules", pat, mt, null, "entity_id", ch.target)){
+      const pri=prPriority("entity_rules", pat, mt, null);
+      VDB.run(`INSERT INTO entity_rules(entity_id,descr_pattern,match_type,priority,active,note)
+               VALUES(${ch.target},'${esc}','${mt}',${pri},1,'proposed')`);
+    }
+  }
+  Pipeline.applyRules();
+  state.unsaved=true; persistDB(); chrome();
+  if(typeof renderSDetail==="function" && typeof sSel!=="undefined" && sSel!=null) renderSDetail();
+  prRefresh(c.key);
+}
+
+
+async function sAddFiles(inp){
+  const picked=[...inp.files]; inp.value="";
+  // grab each file's bytes once, up front, as our own copy (browser detaches the original later)
+  const files=[];
+  for(const f of picked){ const ab=await f.arrayBuffer(); files.push({name:f.name, buf:ab.slice(0)}); }
+  const ovl=document.createElement("div"); ovl.className="movl";
+  ovl.innerHTML=`<div class="mbox"><div class="ttl">Upload</div><div id="mlines"></div></div>`;
+  document.body.appendChild(ovl);
+  const box=ovl.querySelector(".mbox"), lines=ovl.querySelector("#mlines");
+  const add=(txt,cls)=>{ const s=document.createElement("span"); s.className="ln"+(cls?" "+cls:""); s.textContent=txt; lines.appendChild(s); return s; };
+
+  // process a list of {name, buf?} items; returns held (missing-account) items
+  async function runList(items){
+    let parseErr=null; const held=[]; const missNames=new Set();
+    for(const it of items){
+      add(it.name+" — parsing…");
+      try{
+        sLastFile=it.name;
+        const res = await Pipeline.runLoad({name:it.name, buf: it.buf.slice(0)});
+        if(res.missingAccount){
+          held.push({name:res.file, buf:res.buf, account:res.missingAccount});
+          missNames.add(res.missingAccount);
+          add(`${it.name} — held: needs account "${res.missingAccount}"`,"bad");
+          continue;
+        }
+        if(res.parseError){ parseErr=parseErr||res.parseError;
+          add(it.name+" — couldn't be read, nothing saved","bad");
+          add(res.parseError,"bad ind"); continue; }
+        const n={LOADED:0,SKIPPED:0,REJECTED:0};
+        for(const [tag,st,note] of res.report){ n[st]++;
+          if(st==="REJECTED"){ add(`${tag} rejected:`,"bad");
+            for(const part of String(note).split("; ")) add(part,"bad ind"); } }
+        { const sl=document.createElement("span"); sl.className="ln sum";
+          sl.innerHTML=`<span style="color:#1a7f4b">${n.LOADED} loaded</span> · <span style="color:#b8860b">${n.SKIPPED} skipped</span> · <span style="color:#c0392b">${n.REJECTED} rejected</span>`;
+          lines.appendChild(sl); }
+        state.unsaved=true; await persistDB(); vBuilt=false; buildInspector(); chrome();
+      }catch(e){ parseErr=parseErr||e.message; add(it.name+" — failed: "+e.message,"bad"); }
+    }
+    return {held, missNames:[...missNames], parseErr};
+  }
+
+  let {held, missNames, parseErr} = await runList(files);
+  const btn=document.createElement("button"); btn.textContent="Close";
+  btn.onclick=()=>{ ovl.remove(); renderSMain(); };
+  ovl.onclick=ev=>{ if(ev.target===ovl){ ovl.remove(); renderSMain(); } };
+
+  // wire the action buttons based on what happened
+  function refreshButtons(){
+    [...box.querySelectorAll("button")].forEach(b=>b.remove());
+    if(held.length){
+      const accts=[...new Set(held.map(h=>h.account))];
+      add(`${held.length} file(s) need an account that isn't set up: ${accts.join(", ")}. Create it to finish loading them.`,"note");
+      const mk=document.createElement("button"); mk.textContent="Set up account"; mk.style.marginRight="8px";
+      mk.onclick=async ()=>{
+        // create the first missing account in-flow, then retry held files for it
+        await sSetupAccountInline(accts[0]);
+        add(`Account "${accts[0]}" created — finishing held files…`,"note");
+        const retry = held.filter(h=>h.account===accts[0]);
+        held = held.filter(h=>h.account!==accts[0]);
+        const r = await runList(retry);
+        held = held.concat(r.held);
+        missNames = [...new Set(held.map(h=>h.account))];
+        refreshButtons();
+      };
+      box.appendChild(mk); box.appendChild(btn);
+    } else if(parseErr){
+      add("Some files need a parser update — a quick chat step. Copy the note and paste it in the project chat with the PDF.","note");
+      box.appendChild(btn);
+      const up=document.createElement("button"); up.textContent="Get chat instructions"; up.style.marginLeft="8px";
+      up.onclick=()=>{ sHandoff("UPDATE PARSER", lines.innerText); };
+      box.appendChild(up);
+    } else {
+      box.appendChild(btn);
+    }
+  }
+  refreshButtons();
+}
+
+function sSetupAccountInline(missingName){
+  return new Promise(resolve=>{
+    const known = { "PREFERRED DEPOSIT": { name:"Merrill Lynch Primary CMA Preferred Deposit", shortname:"ML PD" } };
+    const base = vAll(`SELECT inst_id, acct_type_id FROM accts WHERE shortname='ML MMA'`)[0]
+              || vAll(`SELECT inst_id, acct_type_id FROM accts LIMIT 1`)[0] || {inst_id:null, acct_type_id:null};
+    const stid = (vAll(`SELECT stmt_type_id FROM stmt_types WHERE type='ML CMA'`)[0]||{}).stmt_type_id || null;
+    const k = known[missingName] || { name:missingName, shortname:missingName.slice(0,12) };
+    const sib = vAll(`SELECT holders, opened FROM accts WHERE shortname='ML MMA'`)[0] || {holders:null, opened:null};
+    const ovl=document.createElement("div"); ovl.className="movl"; ovl.style.zIndex="60";
+    ovl.innerHTML=`<div class="mbox"><div class="ttl">Set up account</div>
+      <div class="mform" style="margin-top:8px">
+        <span>Name</span><input type="text" id="siName" value="${vEsc(k.name)}">
+        <span>Short name</span><input type="text" id="siShort" value="${vEsc(k.shortname)}">
+        <span>Account number</span><input type="text" id="siNum" value="">
+        <span>Holders</span><input type="text" id="siHold" value="${vEsc(sib.holders||"")}">
+        <span>Opened</span><input type="text" id="siOpen" value="${vEsc(sib.opened||"")}" placeholder="YYYY-MM-DD">
+        <span>Status</span><input type="text" id="siStat" value="active" readonly style="background:#f3f5f8;color:#5a6b7e">
+      </div>
+      <div style="margin-top:12px"><button id="siMake">Create account</button>
+        <button id="siCancel" style="margin-left:8px">Cancel</button></div></div>`;
+    document.body.appendChild(ovl);
+    ovl.querySelector("#siCancel").onclick=()=>{ ovl.remove(); resolve(false); };
+    ovl.querySelector("#siMake").onclick=()=>{
+      const name=document.getElementById("siName").value.trim();
+      const short=document.getElementById("siShort").value.trim();
+      const num=document.getElementById("siNum").value.trim();
+      const hold=document.getElementById("siHold").value.trim();
+      const opened=document.getElementById("siOpen").value.trim();
+      if(!name||!short) return;
+      const nextId = (vAll(`SELECT COALESCE(MAX(acct_id),0)+1 id FROM accts`)[0]||{id:1}).id;
+      VDB.run(`INSERT INTO accts(acct_id, inst_id, acct_type_id, stmt_type_id, name, shortname, acct_num, status, holders, opened, path)
+               VALUES (${nextId}, ${base.inst_id==null?"NULL":base.inst_id}, ${base.acct_type_id==null?"NULL":base.acct_type_id},
+                       ${stid==null?"NULL":stid}, ${appQ(name)}, ${appQ(short)}, ${appQ(num||null)}, 'active', ${appQ(hold||null)}, ${appQ(opened||null)}, NULL)`);
+      state.unsaved=true; persistDB(); vBuilt=false; buildInspector(); chrome();
+      ovl.remove(); resolve(true);
+    };
+  });
+}
+
+function appQ(s){ return s==null ? "NULL" : "'" + String(s).replace(/'/g,"''") + "'"; }
+function sSetupAccount(missingName){
+  const known = { "PREFERRED DEPOSIT": { name:"Merrill Lynch Primary CMA Preferred Deposit", shortname:"ML PD" } };
+  const base = vAll(`SELECT inst_id, acct_type_id FROM accts WHERE shortname='ML MMA'`)[0]
+            || vAll(`SELECT inst_id, acct_type_id FROM accts LIMIT 1`)[0] || {inst_id:null, acct_type_id:null};
+  const stid = (vAll(`SELECT stmt_type_id FROM stmt_types WHERE type='ML CMA'`)[0]||{}).stmt_type_id || null;
+  const k = known[missingName] || { name:missingName, shortname:missingName.slice(0,12) };
+  const sib = vAll(`SELECT holders, opened FROM accts WHERE shortname='ML MMA'`)[0] || {holders:null, opened:null};
+  const ovl=document.createElement("div"); ovl.className="movl";
+  ovl.innerHTML=`<div class="mbox"><div class="ttl">Set up account</div>
+    <div class="mform" style="margin-top:8px">
+      <span>Name</span><input type="text" id="saName" value="${vEsc(k.name)}">
+      <span>Short name</span><input type="text" id="saShort" value="${vEsc(k.shortname)}">
+      <span>Account number</span><input type="text" id="saNum" value="">
+      <span>Holders</span><input type="text" id="saHold" value="${vEsc(sib.holders||"")}">
+      <span>Opened</span><input type="text" id="saOpen" value="${vEsc(sib.opened||"")}" placeholder="YYYY-MM-DD">
+      <span>Status</span><input type="text" id="saStat" value="active" readonly style="background:#f3f5f8;color:#5a6b7e">
+    </div>
+    <span class="ln note">Linked to ML CMA. After it's created, upload the statement again.</span>
+    <div style="margin-top:12px"><button id="saMake">Create account</button>
+      <button id="saCancel" style="margin-left:8px">Cancel</button></div></div>`;
+  document.body.appendChild(ovl);
+  ovl.querySelector("#saCancel").onclick=()=>{ ovl.remove(); renderSMain(); };
+  ovl.querySelector("#saMake").onclick=()=>{
+    const name=document.getElementById("saName").value.trim();
+    const short=document.getElementById("saShort").value.trim();
+    const num=document.getElementById("saNum").value.trim();
+    const hold=document.getElementById("saHold").value.trim();
+    const opened=document.getElementById("saOpen").value.trim();
+    if(!name||!short) return;
+    const nextId = (vAll(`SELECT COALESCE(MAX(acct_id),0)+1 id FROM accts`)[0]||{id:1}).id;
+    VDB.run(`INSERT INTO accts(acct_id, inst_id, acct_type_id, stmt_type_id, name, shortname, acct_num, status, holders, opened, path)
+             VALUES (${nextId}, ${base.inst_id==null?"NULL":base.inst_id}, ${base.acct_type_id==null?"NULL":base.acct_type_id},
+                     ${stid==null?"NULL":stid}, ${appQ(name)}, ${appQ(short)}, ${appQ(num||null)}, 'active', ${appQ(hold||null)}, ${appQ(opened||null)}, NULL)`);
+    state.unsaved=true; persistDB(); vBuilt=false; buildInspector(); chrome();
+    ovl.remove();
+    const done=document.createElement("div"); done.className="movl";
+    done.innerHTML=`<div class="mbox"><div class="ttl">Account created</div>
+      <span class="ln">"${vEsc(short)}" is set up and linked to ML CMA. Upload the statement again to load it.</span>
+      <div style="margin-top:12px"><button>Close</button></div></div>`;
+    document.body.appendChild(done);
+    done.querySelector("button").onclick=()=>{ done.remove(); renderSMain(); };
+    done.onclick=ev=>{ if(ev.target===done){ done.remove(); renderSMain(); } };
+  };
+}
+
+function sHandoff(verb, detail){
+  const t=vAll(`SELECT t."type" FROM stmt_types t WHERE t.stmt_type_id=${mStmtType==="new"?"NULL":Number(mStmtType)}`)[0];
+  const msg=`${verb}\nStatement type: ${t?t["type"]:"(new)"}\nPDF file: ${sLastFile||"(pick at upload)"}\n\n${detail.trim()}\n\nThe statement PDF is attached. Follow the Parser work procedure in RUNBOOK.md: update the reader, prove every stored PDF still reproduces (write nothing), ship the new app.`;
+  const ovl=document.createElement("div"); ovl.className="movl";
+  ovl.innerHTML=`<div class="mbox"><div class="ttl">Parser handoff</div>
+    <span class="ln">Copy the message, then in the project chat: paste it and attach the PDF.</span>
+    <button id="hcopy" style="font-size:16px;">\u29c9 Copy Instructions</button>
+    <button>Close</button></div>`;
+  document.body.appendChild(ovl);
+  const cp=ovl.querySelector("#hcopy");
+  const doCopy=()=>{ const ok=()=>{ cp.textContent="\u2713 Copy Instructions"; };
+    if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(msg).then(ok,()=>fallback());
+    else fallback();
+    function fallback(){ const ta=document.createElement("textarea"); ta.value=msg; document.body.appendChild(ta);
+      ta.select(); try{ document.execCommand("copy"); ok(); }catch(_){} ta.remove(); } };
+  cp.onclick=doCopy; doCopy();
+  ovl.querySelector("button:last-of-type").onclick=()=>ovl.remove();
+  ovl.onclick=ev=>{ if(ev.target===ovl) ovl.remove(); };
+}
+
+function fmtTime(s){
+  if(s==null||s==="") return "";
+  const str=String(s);
+  const m=str.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+  if(!m) return str;
+  const d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)));
+  if(isNaN(d.getTime())) return str;
+  let local; try{ local=d.toLocaleString(undefined,{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}); }
+  catch(e){ local=str; }
+  let zone="local";
+  try{ const p=new Intl.DateTimeFormat(undefined,{timeZoneName:"short"}).formatToParts(d).find(x=>x.type==="timeZoneName"); if(p&&p.value) zone=p.value; }catch(e){}
+  return local+" ("+zone+")";
+}
+let SD_NA=[], SD_sort={col:"date",dir:"asc"}, SD_filt={}, SD_focus=null;
+function renderSDetail(){
+  const box=$("#sdet"); if(!box) return;
+  let ids=[];
+  if(sMode==="all") ids=vAll(`SELECT stmt_id FROM stmts WHERE stmt_type_id=${Number(mStmtType)} ORDER BY period_start`).map(r=>r.stmt_id);
+  else if(sMode==="year") ids=vAll(`SELECT stmt_id FROM stmts WHERE stmt_type_id=${Number(mStmtType)} AND substr(period_end,1,4)='${String(sYear)}' ORDER BY period_start`).map(r=>r.stmt_id);
+  else { if(sSel==null){ box.innerHTML=""; return; } ids=[Number(sSel)]; }
+  if(!ids.length){ box.innerHTML=`<div class="mpanel">no statements in range</div>`; return; }
+  const idlist=ids.join(",");
+  const multi = sMode!=="one";
+  const chk=(l,v)=>`<span class="schk ${v==="PASS"?"p":"f"}">${v==="PASS"?"\u2713":"\u2717"} ${l}</span>`;
+  let metaHTML, reconHTML;
+  if(!multi){
+    const s=vAll(`SELECT period_start, period_end, source_pdf, loaded_at FROM stmts WHERE stmt_id=${ids[0]}`)[0]||{};
+    const r=vAll(`SELECT bals, cash_flow, identity, sweeps, overall FROM v_reconciliation WHERE stmt_id=${ids[0]}`)[0]||{};
+    metaHTML=`<div class="meta">${vEsc(s.period_start)} \u2192 ${vEsc(s.period_end)}<br>${vEsc(s.source_pdf||"")}<br>loaded ${vEsc(fmtTime(s.loaded_at))}</div>`;
+    reconHTML=`${chk("balances",r.bals)}${chk("cash flow",r.cash_flow)}${chk("identity",r.identity)}${chk("sweeps",r.sweeps)}${chk("overall",r.overall)}`;
+  } else {
+    const span=vAll(`SELECT MIN(period_start) ps, MAX(period_end) pe, COUNT(*) n FROM stmts WHERE stmt_id IN (${idlist})`)[0];
+    const pass=vAll(`SELECT SUM(overall='PASS') p, COUNT(*) n FROM v_reconciliation WHERE stmt_id IN (${idlist})`)[0];
+    const ok=pass.p===pass.n;
+    metaHTML=`<div class="meta">${span.n} statements \u00b7 ${vEsc(span.ps)} \u2192 ${vEsc(span.pe)}</div>`;
+    reconHTML=`<span class="schk ${ok?"p":"f"}">${ok?"\u2713":"\u2717"} ${pass.p}/${pass.n} reconcile</span>`;
+  }
+  const firstId=vAll(`SELECT stmt_id FROM stmts WHERE stmt_id IN (${idlist}) ORDER BY period_start ASC LIMIT 1`)[0].stmt_id;
+  const lastId =vAll(`SELECT stmt_id FROM stmts WHERE stmt_id IN (${idlist}) ORDER BY period_end DESC LIMIT 1`)[0].stmt_id;
+  const bals=vAll(`SELECT a.shortname,
+       (SELECT opening_bal FROM stmt_bals WHERE stmt_id=${firstId} AND acct_id=a.acct_id) AS opening_bal,
+       (SELECT closing_bal FROM stmt_bals WHERE stmt_id=${lastId} AND acct_id=a.acct_id) AS closing_bal
+     FROM accts a WHERE a.acct_id IN (SELECT DISTINCT acct_id FROM stmt_bals WHERE stmt_id IN (${idlist}))
+     ORDER BY a.acct_id`);
+  const balRows=bals.map(b=>`<tr><td><div>${vEsc(b.shortname)}</div></td><td class="num"><div>${vMoney(b.opening_bal==null?0:b.opening_bal)}</div></td><td class="num"><div>${vMoney(b.closing_bal==null?0:b.closing_bal)}</div></td></tr>`).join("");
+  SD_NA=vAll(`SELECT ct.txn_id, ct.date, ct.amt, ct.descr, a.shortname AS acct,
+                (ct.cashtxn_type_id IS NULL) AS no_type,
+                (k.family='Internal' AND ct.offset_acct_id IS NULL) AS no_off,
+                (k.family='External' AND ct.entity_id IS NULL) AS no_ent
+           FROM cash_txns ct JOIN accts a ON a.acct_id=ct.acct_id
+           LEFT JOIN cashtxn_types k ON k.cashtxn_type_id=ct.cashtxn_type_id
+           WHERE ct.stmt_id IN (${idlist})
+             AND (ct.cashtxn_type_id IS NULL OR (k.family='Internal' AND ct.offset_acct_id IS NULL) OR (k.family='External' AND ct.entity_id IS NULL))
+           ORDER BY ct.date, ct.txn_id`).map(x=>({txn_id:x.txn_id, date:x.date, amt:x.amt, descr:x.descr, acct:x.acct,
+             missing:[x.no_type?"type":"",x.no_off?"offset acct":"",x.no_ent?"entity":""].filter(Boolean).join(", ")}));
+  SD_sort={col:"date",dir:"asc"}; SD_filt={}; SD_focus=null;
+  box.innerHTML=`<div class="sdet">
+    ${metaHTML}
+    ${reconHTML}
+    <h4>Balances</h4>
+    <div class="vwrap"><table class="vt"><thead><tr><th>account</th><th>opening</th><th>closing</th></tr></thead><tbody>${balRows}</tbody></table></div>
+    ${SD_NA.length?`<h4>Needs attention (${SD_NA.length})</h4><div id="naBox"></div>`:`<div class="mpanel" style="margin-top:8px">nothing needs attention in range</div>`}
+  </div>`;
+  if(SD_NA.length) renderNA();
+}
+const NA_COLS=[["txn_id","id"],["date","date"],["acct","acct"],["amt","amt"],["descr","descr"],["missing","missing"]];
+function naText(col,r){
+  if(col==="amt") return vMoney(r.amt);
+  if(col==="txn_id") return String(r.txn_id);
+  const v=r[col]; return (v==null||v==="")?"(blank)":String(v);
+}
+function naPass(r){ for(const [c] of NA_COLS){ const sel=SD_filt[c]; if(sel && !sel.has(naText(c,r))) return false; } return true; }
+function naFilteredExcept(except){ return SD_NA.filter(r=>{ for(const [c] of NA_COLS){ if(c===except) continue; const sel=SD_filt[c]; if(sel && !sel.has(naText(c,r))) return false; } return true; }); }
+function naOpenFilter(col, btn){
+  closeFPanel();
+  const base=naFilteredExcept(col);
+  const vals=[...new Set(base.map(r=>naText(col,r)))];
+  vals.sort((x,y)=>{ const nx=Number(x),ny=Number(y); const num=x!=="(blank)"&&y!=="(blank)"&&!isNaN(nx)&&!isNaN(ny); return num?nx-ny:String(x).localeCompare(String(y)); });
+  const cur=SD_filt[col]||null;
+  const p=document.createElement("div"); p.className="fpanel";
+  p.innerHTML=`<input type="text" placeholder="Search">
+    <div class="flist"><label><input type="checkbox" class="fall" ${cur?"":"checked"}><b>(Select all)</b></label>
+    ${vals.map(v=>`<label data-v="${vEsc(v)}"><input type="checkbox" ${(!cur||cur.has(v))?"checked":""}><span>${vEsc(v)}</span></label>`).join("")}</div>
+    <div class="fact"><button class="fclear">Clear</button><button class="pri fok">OK</button></div>`;
+  document.body.appendChild(p); FPANEL=p;
+  const rect=btn.getBoundingClientRect();
+  p.style.left=Math.max(6,Math.min(rect.left, innerWidth-p.offsetWidth-6))+"px";
+  p.style.top=Math.min(rect.bottom+4, innerHeight-p.offsetHeight-6)+"px";
+  const boxes=()=>[...p.querySelectorAll(".flist label[data-v] input")];
+  const visBoxes=()=>boxes().filter(x=>!x.closest("label").classList.contains("dim"));
+  p.querySelector("input[type=text]").oninput=e=>{ const q=e.target.value.toLowerCase(); p.querySelectorAll(".flist label[data-v]").forEach(l=>l.classList.toggle("dim", !!q && !l.dataset.v.toLowerCase().includes(q))); };
+  p.querySelector(".fall").onchange=e=>visBoxes().forEach(x=>x.checked=e.target.checked);
+  p.querySelector(".fok").onclick=()=>{ const sel=new Set(boxes().filter(x=>x.checked).map(x=>x.closest("label").dataset.v)); if(sel.size===vals.length) delete SD_filt[col]; else SD_filt[col]=sel; closeFPanel(); renderNA(); };
+  p.querySelector(".fclear").onclick=()=>{ delete SD_filt[col]; closeFPanel(); renderNA(); };
+  document.addEventListener("pointerdown",fOutside,true);
+}
+function renderNA(){
+  const box=$("#naBox"); if(!box) return;
+  let rows=SD_NA.filter(naPass);
+  const sc=SD_sort.col, dir=SD_sort.dir==="asc"?1:-1;
+  rows=rows.slice().sort((a,b)=>{ let x=a[sc], y=b[sc];
+     if(sc==="amt"||sc==="txn_id"){ return ((a[sc]||0)-(b[sc]||0))*dir; }
+     if(x==null)x=""; if(y==null)y=""; return String(x).localeCompare(String(y))*dir; });
+  const arrow=k=> SD_sort.col===k ? (SD_sort.dir==="asc"?" \u25b2":" \u25bc") : "";
+  const head=NA_COLS.map(([k,lbl])=>`<th><span class="nasort" data-na="${k}" style="cursor:pointer">${lbl}${arrow(k)}</span> <span class="fbtn${SD_filt[k]?" on":""}" data-naf="${k}">\u25be</span></th>`).join("");
+  const body=rows.map(r=>`<tr>
+    <td class="idcol"><div>${r.txn_id}</div></td>
+    <td class="nowrap"><div>${vEsc(r.date)}</div></td>
+    <td><div>${vEsc(r.acct)}</div></td>
+    <td class="num"><div>${vMoney(r.amt)}</div></td>
+    <td class="wide"><div>${vEsc(r.descr||"")}</div></td>
+    <td><div>${vEsc(r.missing)}</div></td></tr>`).join("");
+  box.innerHTML=`<div class="vwrap"><table class="vt"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+    <div class="vcount">${rows.length===SD_NA.length?`${SD_NA.length} rows`:`${rows.length} of ${SD_NA.length} rows`}</div>`;
+  box.querySelectorAll(".nasort[data-na]").forEach(s=>s.onclick=()=>{ const k=s.dataset.na;
+    SD_sort = SD_sort.col===k ? {col:k,dir:SD_sort.dir==="asc"?"desc":"asc"} : {col:k,dir:"asc"}; renderNA(); });
+  box.querySelectorAll(".fbtn[data-naf]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); naOpenFilter(b.dataset.naf, b); });
+}
+
+/* ---------- inspector ---------- */
+function vEsc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function hdr(label){ return vEsc(label).replace(/_/g,"_\u200B"); }
+function titleWords(s){ return String(s).replace(/_/g," ").replace(/\b\w/g,m=>m.toUpperCase()); }
+function vAll(sql){ const r=VDB.exec(sql); if(!r.length) return []; const c=r[0].columns; return r[0].values.map(v=>{ const o={}; c.forEach((k,i)=>o[k]=v[i]); return o; }); }
+function vHas(n){ return VDB.exec(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='${n}'`).length>0; }
+const TABLE_LABELS = { stmt_bals: "Balances", stmt_load_log: "Stmt Load Log" };
+function vPretty(n){ if(TABLE_LABELS[n]) return TABLE_LABELS[n]; return n.replace(/_/g," ").replace(/\b\w/g,m=>m.toUpperCase()); }
+function vMoney(cents){
+  if(cents==null||cents==="") return "";
+  const n=Number(cents); if(!isFinite(n)) return vEsc(cents);
+  const s="$"+(Math.abs(n)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+  return n<0 ? "("+s+")" : s;
+}
+function vMap(table,idCol,labelFn){ const m={}; if(vHas(table)) vAll(`SELECT * FROM "${table}"`).forEach(r=>m[r[idCol]]=labelFn(r)); return m; }
+function buildVResolvers(){
+  const acc  = vMap("accts","acct_id", r=>r.shortname||r.name||"(unnamed)");
+  const cp   = vMap("entities","entity_id", r=>r.shortname||r.name||"(unnamed)");
+  const inst = vMap("insts","inst_id", r=>r.shortname||r.name||"(unnamed)");
+  const ct   = vMap("entity_types","entity_type_id", r=>r.type||"(unnamed)");
+  const at   = vMap("acct_types","acct_type_id", r=>r.type||"(unnamed)");
+  const it   = vMap("inst_types","inst_type_id", r=>r.type||"(unnamed)");
+  const tc   = vMap("cashtxn_types","cashtxn_type_id", r=>r.type||"(unnamed)");
+  const tt   = vMap("txn_types","txn_type_id", r=>r.type||"(unnamed)");
+  const st   = vMap("stmt_types","stmt_type_id", r=>r.type||"(unnamed)");
+  const sc   = vMap("stmttxn_types","stmttxn_type_id", r=>r.type||"(unnamed)");
+  const stm={}; if(vHas("stmts")) vAll("SELECT s.stmt_id, st.type AS label, s.period_start FROM stmts s LEFT JOIN stmt_types st ON st.stmt_type_id=s.stmt_type_id").forEach(r=>stm[r.stmt_id]=`${r.label||""} ${String(r.period_start||"").slice(0,7)}`.trim());
+  VRES = {
+    acct_id:acc, offset_acct_id:acc, entity_id:cp, inst_id:inst,
+    entity_type_id:ct, acct_type_id:at, inst_type_id:it, cashtxn_type_id:tc, txn_type_id:tt, stmt_type_id:st,
+    stmttxn_type_id:sc, stmt_id:stm
+  };
+}
+function loadVTables(){
+  VTABLES=[];
+  const HIDDEN_TABLES = ["stmt_totals"];   // kept in the DB for reconciliation, never shown
+  const names = vAll("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").map(r=>r.name).filter(n=>!HIDDEN_TABLES.includes(n));
+  const present=new Set(names);
+  let ordered=[];
+  VBUCKETS.forEach(([k,,ts])=>{
+    let list=ts.filter(n=>present.has(n));
+    if(k==="data") list=list.concat(names.filter(n=>!T2BUCKET[n]).sort());
+    ordered.push(...list);
+  });
+  for(const n of ordered){
+    let info; try{ info=vAll(`PRAGMA table_info("${n}")`); }catch(e){ continue; }
+    const cols=info.map(c=>c.name);
+    const pks =info.filter(c=>Number(c.pk)>0).map(c=>c.name);
+    const anchorPk = pks.length===1 ? pks[0] : null;
+    const dispCols = anchorPk ? cols.filter(c=>c!==anchorPk) : cols;
+    const cap=5000; let rows=[];
+    try{ rows=vAll(`SELECT * FROM "${n}" LIMIT ${cap+1}`); }catch(e){}
+    const more=rows.length>cap; if(more) rows.length=cap;
+    VTABLES.push({ name:n, label:(VLABELS[n]||vPretty(n)), bucket:bucketOf(n), cols, dispCols, anchorPk, rows, more, _sort:null });
+  }
+}
+function buildInspector(){ buildVResolvers(); loadVTables(); vActive=(VTABLES[0]&&VTABLES[0].name)||null; vBuilt=true; }
+function vT(){ return VTABLES.find(t=>t.name===vActive); }
+function vDisp(col,val){
+  if(val==null) return "";
+  if(typeof val==="string" && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(val)) return fmtTime(val);
+  if(VMONEY.has(col)) return vMoney(val);
+  const m=VRES[col];
+  return (m && m[val]!=null) ? m[val] : val;
+}
+function colClass(c){
+  if(VMONEY.has(c)) return "num";
+  if(VRES[c]) return WIDE_COLS.has(c) ? "wide" : "";
+  if(BRK_COLS.has(c)) return "brk";
+  if(c.endsWith("_id") || FLAG_COLS.has(c)) return "idcol";
+  if(DATE_COLS.has(c)) return "nowrap";
+  if(WIDE_COLS.has(c)) return "wide";
+  return "";
+}
+function colMode(c, opts){
+  if(VMONEY.has(c)) return {mode:"line", font:MONO_FONT};
+  if(opts && opts.resolved) return {mode:"word", font:BODY_FONT, wide:WIDE_COLS.has(c)};
+  if(BRK_COLS.has(c)) return {mode:"char", font:BODY_FONT};
+  if(c.endsWith("_id") || FLAG_COLS.has(c)) return {mode:"line", font:BODY_FONT};
+  if(DATE_COLS.has(c)) return {mode:"line", font:BODY_FONT};
+  if(WIDE_COLS.has(c)) return {mode:"word", font:BODY_FONT, wide:true};
+  return {mode:"word", font:BODY_FONT};
+}
+
+/* ---------- column sizing: width driven by values, headers wrap into the row height ---------- */
+const BODY_FONT="9px -apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif";
+const MONO_FONT="9px ui-monospace,Menlo,Consolas,monospace";
+const HEAD_FONT="600 8px -apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif";
+let _mctx;
+function textW(text, font, lsp){
+  if(!_mctx) _mctx=document.createElement("canvas").getContext("2d");
+  _mctx.font=font; let w=_mctx.measureText(String(text)).width;
+  if(lsp) w += lsp*Math.max(0,String(text).length-1);
+  return w;
+}
+/* greedy word-wrap line count for text at width W */
+function wrapLines(text, font, W, lsp){
+  const ws=String(text).split(/\s+/).filter(Boolean);
+  if(!ws.length) return 1;
+  const sp=textW(" ",font,lsp); let lines=1, cur=-1;
+  for(const wd of ws){ const ww=textW(wd,font,lsp);
+    if(cur<0){ cur=ww; }
+    else if(cur+sp+ww<=W){ cur+=sp+ww; }
+    else { lines++; cur=ww; } }
+  return lines;
+}
+/* narrowest width at which `text` wraps into <= H lines (never below its longest word) */
+function minWidthForLines(text, font, H, lsp){
+  const ws=String(text).split(/\s+/).filter(Boolean);
+  if(!ws.length) return 0;
+  const sp=textW(" ",font,lsp), ww=ws.map(w=>textW(w,font,lsp));
+  const wordFloor=Math.max(...ww);
+  const oneLine=ww.reduce((a,b)=>a+b,0)+sp*(ws.length-1);
+  if(H<=1) return oneLine;
+  let lo=Math.ceil(wordFloor), hi=Math.ceil(oneLine), best=hi;
+  while(lo<=hi){ const mid=(lo+hi)>>1;
+    if(wrapLines(text,font,mid,lsp)<=H){ best=mid; hi=mid-1; } else lo=mid+1; }
+  return best;
+}
+/* Row height is driven by the tallest-wrapping column (the folder path).
+   Every other column is then shrunk to the narrowest width whose values still
+   wrap within that height — but never below that column's longest word (so words
+   never break) or its longest header word. */
+function sizeColumns(descs){
+  const PAD=14, FLOOR=28, LSPB=0, LSPH=0.16, CAP_TEXT=220, CAP_TOKEN=190;
+  // pass 1 — measure each column
+  descs.forEach(d=>{
+    const font=d.font||BODY_FONT; let maxW=0, longText="", wordW=0;
+    for(const t of d.texts){ const s=String(t==null?"":t);
+      const w=textW(s,font,LSPB); if(w>maxW){ maxW=w; longText=s; }
+      for(const wd of s.split(/\s+/)){ if(wd){ const x=textW(wd,font,LSPB); if(x>wordW) wordW=x; } } }
+    d._maxW=maxW; d._txt=longText; d._wordW=wordW;
+    const hw=String(d.headLabel||"").replace(/_/g," ").toUpperCase().split(/\s+/).filter(Boolean);
+    d._headW = hw.length ? Math.max(...hw.map(w=>textW(w,HEAD_FONT,LSPH))) : 0;
+    d._cap = d.mode==="char" ? CAP_TOKEN : CAP_TEXT;
+  });
+  // pass 2 — row height H = max lines any column needs at its cap (folder/name drive this)
+  let H=1;
+  descs.forEach(d=>{
+    if(d.mode==="word"){ const n=wrapLines(d._txt, d.font||BODY_FONT, Math.min(d._maxW,d._cap), LSPB); if(n>H) H=n; }
+    else if(d.mode==="char"){ const n=Math.max(1, Math.ceil(d._maxW/d._cap)); if(n>H) H=n; }
+  });
+  // pass 3 — shrink each column to the min width that fits in H lines, floored at its longest word
+  return descs.map(d=>{
+    let w;
+    if(d.mode==="line")      w = d._maxW;                       // ids/dates/amounts: single line
+    else if(d.mode==="char") w = Math.min(d._maxW, d._cap);     // folder/tokens: cap drives the wrap
+    else                     w = minWidthForLines(d._txt, d.font||BODY_FONT, H, LSPB); // text: shrink into H lines
+    w = Math.max(w, d._wordW*1.1, d._headW*1.1, FLOOR);          // never break a word or a header word
+    return Math.ceil(w)+PAD;
+  });
+}
+
+function openView(){
+  if(!state.loaded) return;
+  if(!vBuilt && VDB) buildInspector();
+  go("view");
+  renderVSelect(); renderVTable();
+}
+function renderVSelect(){
+  const opt=t=>`<option value="${t.name}"${t.name===vActive?" selected":""}>${vEsc(t.label)} (${t.rows.length}${t.more?"+":""})</option>`;
+  const sel=$("#vsel");
+  sel.innerHTML = VBUCKETS.map(([k,label])=>{ const xs=VTABLES.filter(t=>t.bucket===k); return xs.length?`<optgroup label="${vEsc(label)}">${xs.map(opt).join("")}</optgroup>`:""; }).join("");
+  sel.onchange=()=>{ vActive=sel.value; renderVTable(); };
+}
+function renderVTable(){
+  const t=vT(), host=$("#vpanel");
+  if(!t){ host.innerHTML=""; return; }
+  if(!t.rows.length){ host.innerHTML=`<div class="vempty">No rows.</div>`; return; }
+  if(REF_CONFIG[t.name]) renderRefTable(t); else renderDerTable(t);
+}
+
+/* ---- excel-style column filters ---- */
+function fNorm(v){ return (v===""||v==null) ? "(blank)" : String(v); }
+function fText(t,col,r){
+  const cfg=REF_CONFIG[t.name];
+  if(cfg){ const s=cfg.find(x=>x.c===col); return fNorm(s?refText(s,r):""); }
+  if(col==="__pk") return fNorm(t.anchorPk?r[t.anchorPk]:"");
+  return fNorm(vDisp(col,r[col]));
+}
+function applyFilters(t,except){
+  const f=t._filters||{}; const cols=Object.keys(f).filter(c=>c!==except);
+  if(!cols.length) return t.rows;
+  return t.rows.filter(r=>cols.every(c=>f[c].has(fText(t,c,r))));
+}
+let FPANEL=null;
+function closeFPanel(){ if(FPANEL){ FPANEL.remove(); FPANEL=null; document.removeEventListener("pointerdown",fOutside,true); } }
+function fOutside(e){ if(FPANEL && !FPANEL.contains(e.target)) closeFPanel(); }
+function openFPanel(t,col,btn){
+  closeFPanel();
+  t._filters||(t._filters={});
+  const base=applyFilters(t,col);
+  const vals=[...new Set(base.map(r=>fText(t,col,r)))];
+  vals.sort((x,y)=>{ const nx=Number(x),ny=Number(y); const num=x!=="(blank)"&&y!=="(blank)"&&!isNaN(nx)&&!isNaN(ny); return num?nx-ny:String(x).localeCompare(String(y)); });
+  const cur=t._filters[col]||null;
+  const p=document.createElement("div"); p.className="fpanel";
+  p.innerHTML=`<input type="text" placeholder="Search">
+    <div class="flist"><label><input type="checkbox" class="fall" ${cur?"":"checked"}><b>(Select all)</b></label>
+    ${vals.map(v=>`<label data-v="${vEsc(v)}"><input type="checkbox" ${(!cur||cur.has(v))?"checked":""}><span>${vEsc(v)}</span></label>`).join("")}</div>
+    <div class="fact"><button class="fclear">Clear</button><button class="pri fok">OK</button></div>`;
+  document.body.appendChild(p); FPANEL=p;
+  const rect=btn.getBoundingClientRect();
+  p.style.left=Math.max(6,Math.min(rect.left, innerWidth-p.offsetWidth-6))+"px";
+  p.style.top=Math.min(rect.bottom+4, innerHeight-p.offsetHeight-6)+"px";
+  const boxes=()=>[...p.querySelectorAll(".flist label[data-v] input")];
+  const visBoxes=()=>boxes().filter(x=>!x.closest("label").classList.contains("dim"));
+  p.querySelector("input[type=text]").oninput=e=>{ const q=e.target.value.toLowerCase(); p.querySelectorAll(".flist label[data-v]").forEach(l=>l.classList.toggle("dim", !!q && !l.dataset.v.toLowerCase().includes(q))); };
+  p.querySelector(".fall").onchange=e=>visBoxes().forEach(x=>x.checked=e.target.checked);
+  p.querySelector(".fok").onclick=()=>{ const sel=new Set(boxes().filter(x=>x.checked).map(x=>x.closest("label").dataset.v)); if(sel.size===vals.length) delete t._filters[col]; else t._filters[col]=sel; closeFPanel(); renderVTable(); };
+  p.querySelector(".fclear").onclick=()=>{ delete t._filters[col]; closeFPanel(); renderVTable(); };
+  document.addEventListener("pointerdown",fOutside,true);
+}
+function fBtn(t,col){ const on=t._filters&&t._filters[col]; return `<span class="fbtn${on?" on":""}" data-fcol="${vEsc(col)}">▾</span>`; }
+function wireFilters(t){ $("#vpanel").querySelectorAll(".fbtn").forEach(x=>{ x.onclick=e=>{ e.stopPropagation(); openFPanel(t,x.dataset.fcol,x); }; }); }
+
+function refText(s,r){
+  const raw=r[s.c];
+  if(s.fk||s.cat){ if(raw==null) return ""; const v=(VRES[s.c]&&VRES[s.c][raw]!=null)?VRES[s.c][raw]:null; return v!=null?(raw+"-"+v):String(raw); }
+  if(raw==null) return "";
+  return s.word?String(titleWords(raw)):String(raw);
+}
+function renderRefTable(t){
+  const cfg=REF_CONFIG[t.name];
+  const ai=cfg.findIndex(s=>s.a), anchorIdx=ai>=0?ai:1;
+  t._filters||(t._filters={});
+  let viewRows=applyFilters(t);
+  if(t._sort){
+    const sc=cfg.find(s=>s.c===t._sort.col)||cfg[0], dir=t._sort.dir==="asc"?1:-1;
+    viewRows=viewRows.slice().sort((a,b)=>{
+      const x=refText(sc,a), y=refText(sc,b);
+      const nx=Number(x), ny=Number(y), bothNum=x!==""&&y!==""&&!isNaN(nx)&&!isNaN(ny);
+      return bothNum?(nx-ny)*dir:String(x).localeCompare(String(y))*dir;
+    });
+  }
+  const descs=cfg.map((s,i)=>{
+    if(i===0||s.id) return {headLabel:s.l,mode:"line",font:BODY_FONT,texts:t.rows.map(r=>r[s.c]==null?"":String(r[s.c]))};
+    if(s.fk||s.cat) return {headLabel:s.l,mode:"word",font:BODY_FONT,texts:t.rows.map(r=>refText(s,r))};
+    const m=colMode(s.c,{});
+    return {headLabel:s.l,mode:m.mode,font:m.font,wide:!!m.wide,texts:t.rows.map(r=>{ const raw=r[s.c]; return raw==null?"":(s.word?titleWords(raw):String(raw)); })};
+  });
+  const widths=sizeColumns(descs);
+  const colg=`<colgroup>${widths.map(w=>`<col style="width:${w}px">`).join("")}</colgroup>`;
+  const tw=widths.reduce((a,b)=>a+b,0);
+  const head=cfg.map((s,i)=>{ const cls=((i===0?"idcol ":(i===anchorIdx?"vanchor ":""))+"vsort").trim(); const arrow=(t._sort&&t._sort.col===s.c)?(t._sort.dir==="asc"?" ▲":" ▼"):""; return `<th class="${cls}" data-vsort="${vEsc(s.c)}"><div class="hl">${hdr(s.l)}${arrow}${fBtn(t,s.c)}</div></th>`; }).join("");
+  const body=viewRows.map(r=>{
+    let tds="";
+    cfg.forEach((s,i)=>{
+      const anchor=i===anchorIdx?"vanchor ":"";
+      if(s.fk||s.cat){
+        const txt=refText(s,r);
+        tds+=`<td class="${(anchor+"refk").trim()}"><div>${txt===""?"":vEsc(txt)}</div></td>`;
+      }else{
+        const raw=r[s.c]; const shown=raw==null?"":(s.word?titleWords(raw):raw);
+        let cls=anchor; if(i===0||s.id) cls+="idcol"; else if(i>1) cls+=colClass(s.c); cls=cls.trim();
+        tds+=`<td${cls?` class="${cls}"`:""}><div>${shown===""?"":vEsc(shown)}</div></td>`;
+      }
+    });
+    return `<tr>${tds}</tr>`;
+  }).join("");
+  $("#vpanel").innerHTML=`<div class="vwrap"><table class="vt ref" style="table-layout:fixed;width:${tw}px">${colg}<thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div><div class="vcount">${viewRows.length===t.rows.length?`${t.rows.length} rows`:`${viewRows.length} of ${t.rows.length} rows`}</div>`;
+  $("#vpanel").querySelectorAll("th[data-vsort]").forEach(th=>th.onclick=()=>{ const col=th.dataset.vsort; t._sort=(t._sort&&t._sort.col===col)?{col,dir:t._sort.dir==="asc"?"desc":"asc"}:{col,dir:"asc"}; renderRefTable(t); });
+  wireFilters(t);
+}
+
+function renderDerTable(t){
+  const descs=[{headLabel:t.anchorPk?"id":"#",mode:"line",font:BODY_FONT,texts:t.rows.map((r,idx)=>String(t.anchorPk?r[t.anchorPk]:(idx+1)))}];
+  t.dispCols.forEach(c=>{ const resolved=!!VRES[c] && !VMONEY.has(c); const m=colMode(c,{resolved}); descs.push({headLabel:c,mode:m.mode,font:m.font,wide:!!m.wide,texts:t.rows.map(r=>vDisp(c,r[c]))}); });
+  const widths=sizeColumns(descs);
+  const colg=`<colgroup>${widths.map(w=>`<col style="width:${w}px">`).join("")}</colgroup>`;
+  const tw=widths.reduce((a,b)=>a+b,0);
+  const idHdr=t.anchorPk?"id":"#";
+  let head=`<th class="idcol${t.anchorPk?" vsort":""}"${t.anchorPk?' data-vsort="__pk"':''}><div class="hl">${idHdr}</div></th>`;
+  head+=t.dispCols.map((c,i)=>{ const arrow=(t._sort&&t._sort.col===c)?(t._sort.dir==="asc"?" ▲":" ▼"):""; return `<th class="${(i===0?"vanchor ":"")+"vsort"}" data-vsort="${vEsc(c)}"><div class="hl">${hdr(c)}${arrow}${fBtn(t,c)}</div></th>`; }).join("");
+  $("#vpanel").innerHTML=`<div class="vwrap"><table class="vt" style="table-layout:fixed;width:${tw}px">${colg}<thead><tr>${head}</tr></thead><tbody></tbody></table></div><div class="vcount"></div>`;
+  $("#vpanel").querySelectorAll("th[data-vsort]").forEach(th=>th.onclick=()=>{ const col=th.dataset.vsort; t._sort=(t._sort&&t._sort.col===col)?{col,dir:t._sort.dir==="asc"?"desc":"asc"}:{col,dir:"asc"}; renderDerTable(t); });
+  wireFilters(t);
+  renderDerBody(t);
+}
+function renderDerBody(t){
+  const tb=$("#vpanel tbody"); if(!tb) return;
+  t._filters||(t._filters={});
+  let rows=applyFilters(t);
+  if(t._sort){
+    const col=t._sort.col, s=t._sort.dir==="asc"?1:-1;
+    const key = col==="__pk" ? (r=>r[t.anchorPk]) : (r=>vDisp(col,r[col]));
+    const money = VMONEY.has(col);
+    rows=rows.slice().sort((a,b)=>{
+      const x=key(a), y=key(b);
+      if(money || col==="__pk"){ const nx=Number(x),ny=Number(y); if(!isNaN(nx)&&!isNaN(ny)) return (nx-ny)*s; }
+      const nx=Number(x), ny=Number(y), bothNum=x!==""&&y!==""&&!isNaN(nx)&&!isNaN(ny);
+      return bothNum ? (nx-ny)*s : String(x).localeCompare(String(y))*s;
+    });
+  }
+  tb.innerHTML = rows.map((r,idx)=>{
+    const idVal = t.anchorPk ? r[t.anchorPk] : (idx+1);
+    const cells = t.dispCols.map((c,i)=>{
+      const d=vDisp(c,r[c]);
+      const title=(VRES[c]&&r[c]!=null)?` title="${vEsc(c)} = ${vEsc(r[c])}"`:"";
+      const cls=((i===0?"vanchor ":"")+colClass(c)).trim();
+      return `<td${cls?` class="${cls}"`:""}${title}><div>${d===""?"":vEsc(d)}</div></td>`;
+    }).join("");
+    return `<tr><td class="idcol">${vEsc(idVal)}</td>${cells}</tr>`;
+  }).join("");
+  const cnt=$("#vpanel .vcount");
+  if(cnt) cnt.textContent = `${rows.length===t.rows.length?`${t.rows.length} rows`:`${rows.length} of ${t.rows.length} rows`}${t.more?" (capped at 5000)":""}`;
+}
+</script>
+</body>
+</html>
